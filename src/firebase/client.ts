@@ -16,17 +16,8 @@ import {
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
 import type { UserProgress } from '../types';
-
-export interface FirebaseConfig {
-  apiKey: string;
-  authDomain: string;
-  projectId: string;
-  storageBucket?: string;
-  messagingSenderId?: string;
-  appId: string;
-  firestoreDatabaseId?: string;
-}
 
 export enum OperationType {
   CREATE = 'create',
@@ -43,32 +34,22 @@ let db: Firestore | null = null;
 let initialized = false;
 
 export function isFirebaseConfigured(): boolean {
-  return Boolean(import.meta.env.VITE_FIREBASE_API_KEY && import.meta.env.VITE_FIREBASE_APP_ID);
+  return Boolean(firebaseConfig?.apiKey && firebaseConfig?.appId);
 }
 
 export function initFirebaseClient(): { auth: Auth | null; db: Firestore | null } {
   if (initialized) return { auth, db };
   initialized = true;
 
-  const apiKey = import.meta.env.VITE_FIREBASE_API_KEY as string | undefined;
-  const appId = import.meta.env.VITE_FIREBASE_APP_ID as string | undefined;
-  if (!apiKey || !appId) {
+  if (!firebaseConfig?.apiKey || !firebaseConfig?.appId) {
     return { auth: null, db: null };
   }
 
-  const cfg: FirebaseConfig = {
-    apiKey,
-    authDomain: (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string) || 'chispanol-f30f1.firebaseapp.com',
-    projectId: (import.meta.env.VITE_FIREBASE_PROJECT_ID as string) || 'chispanol-f30f1',
-    storageBucket: (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET as string) || 'chispanol-f30f1.firebasestorage.app',
-    messagingSenderId: (import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID as string) || '3658826539',
-    appId,
-    firestoreDatabaseId: (import.meta.env.VITE_FIRESTORE_DATABASE_ID as string) || undefined,
-  };
-
-  app = initializeApp(cfg);
+  app = initializeApp(firebaseConfig);
   auth = getAuth(app);
-  db = cfg.firestoreDatabaseId ? getFirestore(app, cfg.firestoreDatabaseId) : getFirestore(app);
+  db = firebaseConfig.firestoreDatabaseId
+    ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
+    : getFirestore(app);
   return { auth, db };
 }
 
@@ -91,7 +72,6 @@ export async function signInWithGooglePopup(): Promise<{ user: User | null; need
   const { auth: a } = initFirebaseClient();
   if (!a) return { user: null, error: 'Firebase not configured yet.' };
 
-  // Normalize 127.0.0.1 to localhost before signInWithPopup per Firebase Auth guidelines
   if (typeof window !== 'undefined' && window.location.hostname === '127.0.0.1') {
     const u = new URL(window.location.href);
     u.hostname = 'localhost';
