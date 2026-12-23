@@ -1,0 +1,52 @@
+{
+  "entities": {
+    "LearnerProgress": {
+      "title": "Learner Progress",
+      "description": "Per-user reading progress, completed exercises, and saved vocabulary words synced across Chispañol Web and Android.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning learner",
+          "maxLength": 128
+        },
+        "readStories": {
+          "type": "array",
+          "description": "List of completed story IDs (e.g. a1-01, h1-01), max 1000 items",
+          "maxItems": 1000
+        },
+        "completedExercises": {
+          "type": "array",
+          "description": "List of story IDs with completed exercises, max 1000 items",
+          "maxItems": 1000
+        },
+        "lastStoryId": {
+          "type": "string",
+          "description": "Most recently visited story ID",
+          "maxLength": 32
+        },
+        "lastLevelId": {
+          "type": "string",
+          "description": "Most recently visited level ID",
+          "maxLength": 16
+        },
+        "savedWords": {
+          "type": "array",
+          "description": "Personal bookmarked vocabulary words for flashcards, max 2000 items",
+          "maxItems": 2000
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Epoch milliseconds of last update"
+        }
+      },
+      "required": ["ownerId", "readStories", "completedExercises", "savedWords", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/learnerProgress/{userId}": {
+      "schema": "LearnerProgress",
+      "description": "Private learner progress document keyed by Firebase Auth UID; readable and writable only by the authenticated owner."
+    }
+  }
+}

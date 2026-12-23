@@ -1,0 +1,143 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: learnerProgress
+// Document ID: {userId} (Firebase Auth UID of the owning learner)
+// Fields:
+//   - ownerId: string (required, immutable, == request.auth.uid, 1..128 chars) - Firebase Auth UID of the owning learner
+//   - readStories: list (required, max 1000 items) - List of completed story IDs (e.g. "a1-01", "h1-01")
+//   - completedExercises: list (required, max 1000 items) - List of story IDs with completed exercises
+//   - lastStoryId: string (optional, 0..32 chars) - Most recently visited story ID (may be empty string "")
+//   - lastLevelId: string (optional, 0..16 chars) - Most recently visited level ID (may be empty string "")
+//   - savedWords: list (required, max 2000 items) - Personal bookmarked vocabulary words for flashcards
+//   - updatedAt: number (required, 0..8640000000000000) - Epoch milliseconds of last update
+//
+// Access Matrix:
+//   - Unauthenticated: NO access anywhere (default deny)
+//   - Authenticated non-owner: NO access to another user's /learnerProgress/{userId}
+//   - Authenticated owner (request.auth.uid == userId): read, create, update, delete own /learnerProgress/{userId}
+//     subject to strict schema allowlist, type checks, size bounds, and ownerId immutability
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document path keyed by userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify ownerId matches the authenticated user on create
+    function uidUnchanged() {
+      return 'ownerId' in request.resource.data &&
+        request.resource.data.ownerId == request.auth.uid;
+    }
+
+    // Ensure ownerId is not modified on update
+    function uidNotModified() {
+      return 'ownerId' in resource.data &&
+        'ownerId' in request.resource.data &&
+        request.resource.data.ownerId == resource.data.ownerId;
+    }
+
+    // Validate that all required fields exist in the incoming document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the incoming document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that specified immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate that a field is a list within the maximum size bound
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // Validate an optional string field (if present, must be string within [minLen, maxLen])
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+          data[field].size() >= minLen &&
+          data[field].size() <= maxLen);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidLearnerProgress(data, userId) {
+      return hasOnlyAllowedFields([
+          'ownerId',
+          'readStories',
+          'completedExercises',
+          'lastStoryId',
+          'lastLevelId',
+          'savedWords',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'ownerId',
+          'readStories',
+          'completedExercises',
+          'savedWords',
+          'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        data.ownerId.size() > 0 &&
+        data.ownerId.size() <= 128 &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidList(data.readStories, 1000) &&
+        isValidList(data.completedExercises, 1000) &&
+        isValidOptionalString(data, 'lastStoryId', 0, 32) &&
+        isValidOptionalString(data, 'lastLevelId', 0, 16) &&
+        isValidList(data.savedWords, 2000) &&
+        data.updatedAt is number &&
+        data.updatedAt >= 0 &&
+        data.updatedAt <= 8640000000000000;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /learnerProgress/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidLearnerProgress(request.resource.data, userId);
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['ownerId']) &&
+        isValidLearnerProgress(request.resource.data, userId);
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny all other collections and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

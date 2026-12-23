@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.vite/
+
+# Secrets & credentials — NEVER commit
+.env
+.env.*
+!.env.example
+*firebase-adminsdk*.json
+*service-account*.json
+*.pem
+*.key
+*.keystore
+*.jks
+google-services.json
+local.properties
+
+# Large local media & temp working files (hosted on Cloudflare R2)
+media_staging/
+.work/
+*.mp3
+*.wav
+*.pdf
+!public/covers/*.webp
+
+# Android / Capacitor build artifacts
+android/app/build/
+android/.gradle/
+android/build/
+android/local.properties
+android/captures/
+android/.idea/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
+__pycache__/
+*.pyc
+.venv/
