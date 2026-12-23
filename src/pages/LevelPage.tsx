@@ -1,14 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, CheckCircle2, Download, Headphones } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Download } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { getDict } from '../i18n';
 import { levelCoverUrl, storyAudioUrl, storyImageUrl } from '../config';
+import { prefetchDictForOffline } from '../data/dictStore';
+import {
+  LEVEL_CLOTH,
+  LEVEL_CODES,
+  TENSE_LABELS,
+  localizeText,
+  spriteCellStyle,
+} from '../utils/textHelpers';
 import type { LevelData } from '../types';
 
 export const LevelPage: React.FC = () => {
   const { levelId = 'a1' } = useParams();
-  const { prefs, progress } = useApp();
+  const { prefs, progress, catalog } = useApp();
   const t = getDict(prefs.uiLang);
 
   const [level, setLevel] = useState<LevelData | null>(null);
@@ -20,6 +28,8 @@ export const LevelPage: React.FC = () => {
     window.scrollTo(0, 0);
     setLevel(null);
     setError(false);
+    setDlState('idle');
+    setDlProgress(0);
     fetch(`/data/levels/${levelId}.json`)
       .then((r) => {
         if (!r.ok) throw new Error('Not found');
@@ -34,8 +44,11 @@ export const LevelPage: React.FC = () => {
     setDlState('working');
     setDlProgress(0);
     try {
-      const cache = await caches.open('chispanol-offline-v1');
-      await cache.add(`/data/levels/${level.id}.json`).catch(() => {});
+      const cache = await caches.open('chispanol-offline-v3');
+      await Promise.all([
+        cache.add(`/data/levels/${level.id}.json`).catch(() => {}),
+        prefetchDictForOffline(level.lang).catch(() => {}),
+      ]);
       const total = level.stories.length;
       for (let i = 0; i < total; i++) {
         const st = level.stories[i];
@@ -53,170 +66,155 @@ export const LevelPage: React.FC = () => {
 
   if (error) {
     return (
-      <main className="wrap" style={{ padding: '60px 20px', textAlign: 'center' }}>
-        <Link to="/" className="back-link">
-          <ArrowLeft size={16} /> {t.backToLibrary}
-        </Link>
-        <h2 style={{ marginTop: 24 }}>Level not found</h2>
+      <main className="reading">
+        <div className="wrap" style={{ paddingBlock: 48 }}>
+          <Link to="/" className="plain">
+            <ArrowLeft size={16} /> {t.backHome}
+          </Link>
+          <h1 style={{ font: '800 32px/1.1 var(--head)', marginTop: 24 }}>
+            {localizeText(prefs.uiLang, 'Το βιβλίο δεν βρέθηκε.', 'Book not found.')}
+          </h1>
+        </div>
       </main>
     );
   }
 
   if (!level) {
     return (
-      <main className="wrap" style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--ink-faint)' }}>
-        Loading…
+      <main className="reading">
+        <div className="wrap" style={{ paddingBlock: 48, color: 'var(--soft)' }}>
+          {localizeText(prefs.uiLang, 'Φόρτωση...', 'Loading...')}
+        </div>
       </main>
     );
   }
 
-  const TENSE_LABELS: Record<string, { el: string; en: string }> = {
-    M: { el: 'Προστακτική (Imperativo)', en: 'Imperative (Imperativo)' },
-    P: { el: 'Αόριστος (Indefinido)', en: 'Preterite (Indefinido)' },
-    I: { el: 'Παρατατικός (Imperfecto)', en: 'Imperfect (Imperfecto)' },
-    F: { el: 'Μέλλοντας (Futuro)', en: 'Future (Futuro)' },
-    C: { el: 'Δυνητική (Condicional)', en: 'Conditional (Condicional)' },
-    S: { el: 'Υποτακτική (Subjuntivo)', en: 'Subjunctive (Subjuntivo)' },
-  };
+  const catMeta = catalog.find((c) => c.id === level.id);
+  const code = LEVEL_CODES[level.id] || level.id.toUpperCase();
+  const isZh = level.lang === 'zh';
+  const inkHex = isZh ? '#0f5f69' : '#a93a1d';
+  const cloth = LEVEL_CLOTH[level.id] || '#8c2f18';
+  const title = localizeText(prefs.uiLang, level.title, level.title_en || level.title);
+  const blurb = catMeta
+    ? localizeText(prefs.uiLang, catMeta.blurb_el || level.intro, catMeta.blurb_en || level.intro_en || level.intro)
+    : localizeText(prefs.uiLang, level.intro, level.intro_en || level.intro);
+  const readCount = level.stories.filter((s) => progress.readStories.includes(s.id)).length;
+  const totalMinutes = catMeta?.minutes || Math.round(level.stories.reduce((acc, s) => acc + (s.duration || 0), 0) / 60);
 
-  const title = prefs.uiLang === 'en' && level.title_en ? level.title_en : level.title;
-  const intro = prefs.uiLang === 'en' && level.intro_en ? level.intro_en : level.intro;
-  const tenses = (level.tenses || []).map(
-    (code) => TENSE_LABELS[code]?.[prefs.uiLang] || code
+  const tenses = (level.tenses || []).map((tc) =>
+    TENSE_LABELS[tc] ? localizeText(prefs.uiLang, TENSE_LABELS[tc][0], TENSE_LABELS[tc][1]) : tc
   );
 
   const units =
     level.units && level.units.length > 0
       ? level.units
-      : [{ t: t.chapter, t_en: t.chapter, s: '', s_en: '' }];
+      : [{ t: localizeText(prefs.uiLang, 'Κεφάλαια', 'Chapters'), t_en: 'Chapters', s: '', s_en: '' }];
 
   return (
-    <main style={{ paddingBottom: 70 }}>
-      <section className="level-hero">
-        <div className="wrap">
-          <div className="crumb-row">
-            <Link to="/" className="back-link">
-              <ArrowLeft size={16} /> {t.backToLibrary}
-            </Link>
-
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={dlState === 'working'}
-              onClick={handleDownloadOffline}
-            >
-              {dlState === 'done' ? (
-                <>
-                  <CheckCircle2 size={16} /> {t.offlineReady}
-                </>
-              ) : dlState === 'working' ? (
-                <>
-                  <Download size={16} /> {t.downloading} {dlProgress}%
-                </>
-              ) : (
-                <>
-                  <Download size={16} /> {t.downloadOffline}
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="level-header-grid">
-            <div className="level-plate">
-              <img src={levelCoverUrl(level.id)} alt={title} width={720} height={411} />
-            </div>
-            <div className="level-info">
-              <span className={`book-stamp ${level.lang}`} style={{ position: 'static', display: 'inline-block' }}>
-                {level.stories[0]?.level || level.id.toUpperCase()}
-              </span>
-              <h1>{title}</h1>
-              <p>{intro}</p>
-              {tenses.length > 0 && (
-                <div className="tense-chips" aria-label={t.tensesCovered}>
-                  {tenses.map((ts, idx) => (
-                    <span key={idx} className="tense-chip">
-                      {ts}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
+    <main className="reading" style={{ paddingBottom: 0 }}>
       <div className="wrap">
-        {units.map((u, uIdx) => {
-          const unitStories =
-            level.units && level.units.length > 0
-              ? level.stories.filter((st) => st.unit === uIdx + 1)
-              : level.stories;
-          if (unitStories.length === 0) return null;
-          const unitHeading = prefs.uiLang === 'en' && u.t_en ? u.t_en : u.t;
-          const unitSub = prefs.uiLang === 'en' && u.s_en ? u.s_en : u.s;
-          const firstN = unitStories[0].n;
-          const lastN = unitStories[unitStories.length - 1].n;
-          return (
-            <section key={uIdx} className="unit-section">
-              <h2 className="unit-title">
-                <span>
-                  {prefs.uiLang === 'en' ? `Unit ${uIdx + 1}` : `Ενότητα ${uIdx + 1}`} · {unitHeading}
-                </span>
-                <span style={{ fontSize: '0.84rem', color: 'var(--ink-faint)', fontFamily: 'var(--font-sans)' }}>
-                  #{firstN}–{lastN}
-                </span>
-              </h2>
-              {unitSub && (
-                <p style={{ margin: '-8px 0 16px', color: 'var(--ink-soft)', fontSize: '0.94rem' }}>
-                  {unitSub}
+        <div className="crumbs">
+          <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}>
+            <ArrowLeft size={16} /> {t.backHome}
+          </Link>
+
+          <button
+            type="button"
+            className="plain"
+            disabled={dlState === 'working'}
+            onClick={handleDownloadOffline}
+          >
+            {dlState === 'done' ? (
+              <>
+                <CheckCircle2 size={16} /> {t.offlineReady}
+              </>
+            ) : dlState === 'working' ? (
+              <>
+                <Download size={16} /> {t.downloading} {dlProgress}%
+              </>
+            ) : (
+              <>
+                <Download size={16} /> {t.downloadOffline}
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      <div className="crack" />
+      <div className="under pulled">
+        <div className="wrap">
+          <div className="about">
+            <div>
+              <p
+                style={{
+                  fontFamily: 'var(--type)',
+                  fontSize: 14,
+                  letterSpacing: '0.06em',
+                  color: cloth,
+                  marginBottom: 8,
+                }}
+              >
+                {isZh ? t.tongueZh : t.tongueEs} · {code}
+              </p>
+              <h1>{title}</h1>
+              <p className="blurb">{blurb}</p>
+              <p className="facts">
+                {level.stories.length} {t.storiesWord}, {totalMinutes} {t.minutesNarration}.{' '}
+                {readCount > 0 ? `${readCount} ${t.readWord}.` : ''}
+              </p>
+              {tenses.length > 0 && (
+                <p className="facts" style={{ marginTop: 8 }}>
+                  <strong>{t.tensesCovered}:</strong> {tenses.join(', ')}.
                 </p>
               )}
-              <div className="chapters-grid">
-                {unitStories.map((st) => {
-                  const isRead = progress.readStories.includes(st.id);
-                  const isExDone = progress.completedExercises.includes(st.id);
-                  const durSec = Math.floor(st.duration || 0);
-                  const durText = `${Math.floor(durSec / 60)}:${String(durSec % 60).padStart(2, '0')}`;
-                  const subtitle = prefs.uiLang === 'en' && st.title_en ? st.title_en : st.title_el;
-                  const formLabel = prefs.uiLang === 'en' && st.form_en ? st.form_en : st.form;
+            </div>
+            <img
+              className="art"
+              src={levelCoverUrl(level.id)}
+              alt={title}
+              width={720}
+              height={411}
+              style={{ boxShadow: `0 0 0 6px ${cloth}, 0 18px 34px -16px #0008` }}
+            />
+          </div>
 
-                  return (
-                    <Link key={st.id} to={`/story/${level.id}/${st.n}`} className="chapter-card">
-                      <img
-                        src={storyImageUrl(level.id, st.n)}
-                        alt=""
-                        className="chapter-thumb"
-                        loading="lazy"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).src = levelCoverUrl(level.id);
-                        }}
-                      />
-                      <div>
-                        <div className="chapter-num">
-                          #{String(st.n).padStart(2, '0')} · {formLabel}
-                        </div>
-                        <div className={`chapter-title ${level.lang === 'zh' ? 'cjk' : ''}`}>
-                          {st.title}
-                        </div>
-                        <div className="chapter-sub">{subtitle}</div>
-                      </div>
-                      <div className="chapter-badges">
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <Headphones size={13} /> {durText}
+          {units.map((u, uIdx) => {
+            const unitStories =
+              level.units && level.units.length > 0
+                ? level.stories.filter((st) => st.unit === uIdx + 1)
+                : level.stories;
+            if (unitStories.length === 0) return null;
+            const unitHeading = localizeText(prefs.uiLang, u.t, u.t_en || u.t);
+            const unitSub = localizeText(prefs.uiLang, u.s || '', u.s_en || u.s || '');
+            return (
+              <section key={uIdx} className="unit">
+                <h2>{unitHeading}</h2>
+                {unitSub && <p>{unitSub}</p>}
+                <div className="stamps" style={{ ['--k' as any]: inkHex }}>
+                  {unitStories.map((st) => {
+                    const isRead = progress.readStories.includes(st.id);
+                    const subTitle = localizeText(prefs.uiLang, st.title_el, st.title_en || st.title_el);
+                    return (
+                      <Link key={st.id} to={`/story/${level.id}/${st.n}`} className="stampbox">
+                        <span className="stamp">
+                          <u
+                            className={`tile sh-${level.id}`}
+                            style={spriteCellStyle(level.id, st.n, level.stories.length)}
+                          />
+                          <em>{code}</em>
+                          <b>{st.n}</b>
+                          {isRead && <span className="done-dot" title={t.markedRead} />}
                         </span>
-                        {(isRead || isExDone) && (
-                          <span className="status-dot" title={isExDone ? t.completed : t.read}>
-                            <Check size={14} />
-                          </span>
-                        )}
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
+                        <span className="nm">{subTitle}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
       </div>
     </main>
   );

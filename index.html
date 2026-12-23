@@ -5,26 +5,41 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <script>
-      try {
-        var s = localStorage.getItem('color-scheme');
-        if (s === 'light' || s === 'dark') {
-          document.querySelector('meta[name="color-scheme"]').content = s;
+      (function (h) {
+        var get = function (k) {
+          try {
+            return localStorage.getItem(k);
+          } catch (e) {
+            return null;
+          }
+        };
+        var th = get('chis-theme') || get('color-scheme');
+        var isDark = th === 'dark' || (!th && matchMedia('(prefers-color-scheme: dark)').matches);
+        h.classList.toggle('night', isDark);
+        if (th === 'light' || th === 'dark') {
+          h.setAttribute('data-theme', th);
+          var m = document.querySelector('meta[name="color-scheme"]');
+          if (m) m.content = th;
         }
-      } catch (e) {}
+        var lg = get('chis-lang');
+        if (lg === 'en' || lg === 'el') {
+          h.lang = lg;
+        }
+      })(document.documentElement);
     </script>
-    <title>Chispañol — 726 Living Stories in Spanish &amp; Chinese</title>
+    <title>Chispañol κάτω από την πόρτα</title>
     <meta
       name="description"
-      content="726 illustrated graded stories with synchronized narration, live ElevenLabs soundscapes, interactive exercises, and bilingual Greek & English support — Spanish A1–C2 and Chinese HSK 1–9."
+      content="726 εικονογραφημένες ιστορίες σε δεκαπέντε βιβλία, στα ισπανικά (A1 ως C2) και στα κινέζικα (HSK 1 ως 9), με ελληνικά, αγγλικά, ήχο και καρτέλες λέξεων."
     />
-    <meta name="theme-color" content="#faf6ee" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#131616" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#e3e4dc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121615" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=GFS+Didot&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..600&family=Noto+Serif+Display:wght@700;800;900&family=Noto+Serif+SC:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
   </head>

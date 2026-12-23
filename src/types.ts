@@ -1,7 +1,8 @@
 export type UiLang = 'el' | 'en';
 export type StoryLang = 'es' | 'zh';
 export type ThemeChoice = 'system' | 'light' | 'dark';
-export type TranslationMode = 'off' | 'below' | 'hover';
+export type PaperKind = 't' | 'n' | 'b';
+export type ShowMode = 't' | 'b' | 'o';
 export type PinyinMode = 'all' | 'tap' | 'off';
 
 export interface CatalogLevel {
@@ -10,11 +11,16 @@ export interface CatalogLevel {
   code: string;
   title_el: string;
   title_en: string;
+  blurb_el?: string;
+  blurb_en?: string;
   intro_el: string;
   intro_en: string;
   count: number;
   minutes: number;
   cover: string;
+  cloth?: string;
+  height?: number;
+  units?: [string, string, string, string][];
 }
 
 export interface CatalogData {
@@ -34,6 +40,7 @@ export interface Token {
   gloss?: string;
   gloss_en?: string;
   lemma?: string;
+  tense?: string;
   s?: number;
   e?: number;
 }
@@ -43,6 +50,7 @@ export interface Sentence {
   text: string;
   el: string;
   en?: string;
+  pinyin?: string;
   tokens?: Token[];
 }
 
@@ -91,9 +99,11 @@ export interface Story {
   title_el: string;
   title_en?: string;
   narrator: string;
+  narrator_en?: string;
   form: string;
   form_en?: string;
   level: string;
+  paper?: PaperKind;
   sentences: Sentence[];
   vocab: VocabItem[];
   questions: QuestionItem[];
@@ -169,4 +179,47 @@ export interface UserProgress {
   lastLevelId?: string;
   savedWords: SavedWord[];
   updatedAt: number;
+}
+
+// Rich hover word & Hanzi character card schemas (matching Chispanol design.html fill())
+export interface WordCardEntry {
+  el: string;
+  en: string;
+  n: number;
+  s: number;
+  f: string;
+  x?: [string, string, string, string] | [string, string, string, string, string];
+  p?: string; // ZH pinyin
+  h?: string; // HSK 3.0 level ("1".."6", or "7" for 7 to 9)
+  d?: string[]; // Dictionary definitions
+  cl?: string; // ZH classifier e.g. "块 kuài"
+  t?: string; // ZH traditional
+  ps?: string; // ES part of speech key
+  g?: string; // ES gender "m" | "f"
+  ipa?: string; // ES IPA
+  r?: [[string, string, string, string, string][], string, string]; // ES etymology chain + notes
+}
+
+export interface CharCardEntry {
+  p: string;
+  s?: [string, string, string][]; // [role ('s'|'p'|''), pathD, medianPoints]
+  el: string;
+  en: string;
+  k?: string;
+  nl?: string;
+  ne?: string;
+  q?: [string, string, string, string][]; // [char, 's'|'p', el/py, en]
+  o?: string; // traditional form
+}
+
+export interface FrontStoryData {
+  tt: (string | [string, string, string])[];
+  lines: [string, (string | [string, string, string])[], string, string][];
+}
+
+export interface DictMeta {
+  ln: Record<string, [string, string]>;
+  pos: Record<string, [string, string]>;
+  cross: { h: number; w: number; words: [string, number, number, number][] };
+  front: Record<string, FrontStoryData>;
 }

@@ -3,35 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { getDict } from '../i18n';
+import { LEVEL_CODES, flatSearch } from '../utils/textHelpers';
 import type { BilingualWordEntry } from '../types';
 
-const LEVEL_LABELS: Record<string, string> = {
-  h1: 'HSK 1', h2: 'HSK 2', h3: 'HSK 3', h4: 'HSK 4', h5: 'HSK 5',
-  h6: 'HSK 6', h7: 'HSK 7', h8: 'HSK 8', h9: 'HSK 9',
-  a1: 'A1', a2: 'A2', b1: 'B1', b2: 'B2', c1: 'C1', c2: 'C2',
-};
-
-export function normSearch(str: string): string {
-  return (str || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ς/g, 'σ')
-    .replace(/[’'\s]+/g, ' ')
-    .trim();
-}
-
 export function searchBilingualWords(words: BilingualWordEntry[], rawQuery: string) {
-  const k = normSearch(rawQuery);
+  const k = flatSearch(rawQuery).replace(/\s+/g, ' ');
   if (!k) return [];
   const z = k.replace(/ /g, '');
   const hits: [number, BilingualWordEntry][] = [];
 
   for (const w of words) {
-    const a = normSearch(w[0]);
-    const py = normSearch(w[1]).replace(/ /g, '');
-    const el = normSearch(w[2]);
-    const en = normSearch(w[3]);
+    const a = flatSearch(w[0]).replace(/\s+/g, ' ');
+    const py = flatSearch(w[1]).replace(/ /g, '');
+    const el = flatSearch(w[2]).replace(/\s+/g, ' ');
+    const en = flatSearch(w[3]).replace(/\s+/g, ' ');
     let score = 0;
 
     if (a === k || py === z) score = 1;
@@ -95,17 +80,28 @@ export const SearchDialog: React.FC = () => {
     >
       <div className="dialog-head">
         <h1 id="search-dialog-title">{t.searchTitle}</h1>
-        <button type="button" className="icon-btn compact" onClick={() => setSearchOpen(false)} aria-label={t.close}>
-          <X size={18} />
+        <button type="button" className="mini-btn" onClick={() => setSearchOpen(false)} aria-label={t.close}>
+          <X size={16} />
         </button>
       </div>
       <div className="dialog-body">
-        <div className="search-input-wrap">
-          <Search size={18} />
+        <div style={{ position: 'relative' }}>
+          <Search
+            size={16}
+            style={{
+              position: 'absolute',
+              left: 12,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--soft)',
+              pointerEvents: 'none',
+            }}
+          />
           <input
             ref={inputRef}
             type="search"
-            className="search-input"
+            className="dialog-input"
+            style={{ paddingLeft: 36 }}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.searchPlaceholder}
@@ -113,17 +109,21 @@ export const SearchDialog: React.FC = () => {
             spellCheck={false}
           />
         </div>
-        <p className="finder-meta" aria-live="polite">
+        <p style={{ fontSize: 14, color: 'var(--soft)' }} aria-live="polite">
           {loading
-            ? 'Loading dictionary…'
+            ? prefs.uiLang === 'el'
+              ? 'Φόρτωση λεξικού...'
+              : 'Loading dictionary...'
             : !query.trim()
             ? t.searchMetaDefault
             : results.length === 0
             ? t.searchNoResults
-            : t.searchShowing(Math.min(40, results.length), results.length)}
+            : prefs.uiLang === 'el'
+            ? `Εμφάνιση ${Math.min(40, results.length)} από ${results.length} λέξεις`
+            : `Showing ${Math.min(40, results.length)} of ${results.length} words`}
         </p>
         {results.length > 0 && (
-          <ul className="finder-results" style={{ maxHeight: '48vh' }}>
+          <ul style={{ maxHeight: '48vh', overflowY: 'auto', borderTop: '1px solid var(--hair)' }}>
             {results.slice(0, 40).map((w, idx) => {
               const [lvl, num] = w[4].split('-');
               const isZh = lvl.startsWith('h');
@@ -131,20 +131,27 @@ export const SearchDialog: React.FC = () => {
                 <li key={`${w[0]}-${w[4]}-${idx}`}>
                   <a
                     href={`/story/${lvl}/${Number(num)}`}
+                    className="word-hit-item"
                     onClick={(e) => {
                       e.preventDefault();
                       handleSelect(w[4]);
                     }}
                   >
-                    <span className="word-head">
-                      <strong>{w[0]}</strong>
-                      {w[1] && <span className="word-py">{w[1]}</span>}
+                    <span>
+                      <strong className={isZh ? 'zh' : 'es'} lang={isZh ? 'zh-Hans' : 'es'}>
+                        {w[0]}
+                      </strong>{' '}
+                      {w[1] && (
+                        <span style={{ fontFamily: 'var(--type)', fontSize: 13.5, color: 'var(--soft)' }}>
+                          {w[1]}
+                        </span>
+                      )}
+                      <span style={{ display: 'block', fontSize: 14, color: 'var(--ink)' }}>
+                        {prefs.uiLang === 'en' ? w[3] || w[2] : w[2]}
+                      </span>
                     </span>
-                    <span className="word-gloss">
-                      {prefs.uiLang === 'en' ? w[3] || w[2] : w[2]}
-                    </span>
-                    <span className={`word-pill ${isZh ? 'zh' : 'es'}`}>
-                      {LEVEL_LABELS[lvl] || lvl.toUpperCase()} · #{Number(num)}
+                    <span style={{ fontFamily: 'var(--type)', fontSize: 12.5, color: 'var(--soft)', whiteSpace: 'nowrap' }}>
+                      {LEVEL_CODES[lvl] || lvl.toUpperCase()} #{Number(num)}
                     </span>
                   </a>
                 </li>

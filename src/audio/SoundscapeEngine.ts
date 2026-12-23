@@ -9,7 +9,7 @@ export interface SoundscapeSettings {
 }
 
 /**
- * Web Audio API live soundscape engine that layers loopable ElevenLabs ambient beds,
+ * Web Audio API live soundscape engine that layers loopable ambient beds,
  * gentle acoustic musical underscores, and sentence-timestamped punctual SFX underneath
  * the synchronized story narration with smooth fade-ins and automatic voice-friendly ducking.
  */

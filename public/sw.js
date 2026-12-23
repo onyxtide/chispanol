@@ -1,5 +1,5 @@
-const CACHE_SHELL = 'chispanol-shell-v2';
-const CACHE_OFFLINE = 'chispanol-offline-v2';
+const CACHE_SHELL = 'chispanol-shell-v3';
+const CACHE_OFFLINE = 'chispanol-offline-v3';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -40,11 +40,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for immutable binary assets (MP3s, WebPs, covers, fonts)
+  // Cache-first for binary assets (MP3s, WebPs, covers, sprites, fonts)
   if (
     url.hostname === 'media.chispanol.com' ||
     url.pathname.startsWith('/covers/') ||
-    url.pathname.startsWith('/fonts/')
+    url.pathname.startsWith('/sprites/') ||
+    url.pathname.startsWith('/fonts/') ||
+    url.pathname.startsWith('/img/')
   ) {
     event.respondWith(
       caches.open(CACHE_OFFLINE).then(async (cache) => {
@@ -52,8 +54,11 @@ self.addEventListener('fetch', (event) => {
         if (hit) return hit;
         try {
           const net = await fetch(req);
-          if (net.ok && (url.pathname.startsWith('/covers/') || url.pathname.startsWith('/fonts/'))) {
-            cache.put(req, net.clone());
+          if (net.ok) {
+            // Avoid caching huge dict shards unnecessarily unless explicitly downloaded
+            if (!url.pathname.startsWith('/dict/')) {
+              cache.put(req, net.clone());
+            }
           }
           return net;
         } catch {

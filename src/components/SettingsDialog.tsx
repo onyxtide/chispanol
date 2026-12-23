@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ExternalLink, LogIn, LogOut, Monitor, Moon, Sun, X } from 'lucide-react';
+import { ExternalLink, LogIn, LogOut, X } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { getDict } from '../i18n';
 
@@ -37,24 +37,24 @@ export const SettingsDialog: React.FC = () => {
     >
       <div className="dialog-head">
         <h1 id="settings-dialog-title">{t.settings}</h1>
-        <button type="button" className="icon-btn compact" onClick={() => setSettingsOpen(false)} aria-label={t.close}>
-          <X size={18} />
+        <button type="button" className="mini-btn" onClick={() => setSettingsOpen(false)} aria-label={t.close}>
+          <X size={16} />
         </button>
       </div>
       <div className="dialog-body">
-        <div className="setting-row">
-          <h3>{t.languageLabel}</h3>
-          <div className="choice-pills">
+        <div className="setting-group">
+          <h3>{t.langLabel}</h3>
+          <div className="switch" role="group" aria-label={t.langLabel}>
             <button
               type="button"
-              className={`filter-pill ${prefs.uiLang === 'el' ? 'active' : ''}`}
+              aria-pressed={prefs.uiLang === 'el'}
               onClick={() => updatePrefs({ uiLang: 'el' })}
             >
-              Ελληνικά (Greek)
+              Ελληνικά
             </button>
             <button
               type="button"
-              className={`filter-pill ${prefs.uiLang === 'en' ? 'active' : ''}`}
+              aria-pressed={prefs.uiLang === 'en'}
               onClick={() => updatePrefs({ uiLang: 'en' })}
             >
               English
@@ -62,44 +62,41 @@ export const SettingsDialog: React.FC = () => {
           </div>
         </div>
 
-        <div className="setting-row">
-          <h3>{t.themeLabel}</h3>
-          <div className="choice-pills">
+        <div className="setting-group">
+          <h3>{t.editionLabel}</h3>
+          <div className="switch" role="group" aria-label={t.editionLabel}>
             <button
               type="button"
-              className={`filter-pill ${prefs.theme === 'system' ? 'active' : ''}`}
+              aria-pressed={prefs.theme === 'system'}
               onClick={() => updatePrefs({ theme: 'system' })}
             >
-              <Monitor size={14} style={{ marginRight: 6, verticalAlign: -2 }} />
-              {t.themeSystem}
+              {t.system}
             </button>
             <button
               type="button"
-              className={`filter-pill ${prefs.theme === 'light' ? 'active' : ''}`}
+              aria-pressed={prefs.theme === 'light'}
               onClick={() => updatePrefs({ theme: 'light' })}
             >
-              <Sun size={14} style={{ marginRight: 6, verticalAlign: -2 }} />
-              {t.themeLight}
+              {t.morning}
             </button>
             <button
               type="button"
-              className={`filter-pill ${prefs.theme === 'dark' ? 'active' : ''}`}
+              aria-pressed={prefs.theme === 'dark'}
               onClick={() => updatePrefs({ theme: 'dark' })}
             >
-              <Moon size={14} style={{ marginRight: 6, verticalAlign: -2 }} />
-              {t.themeDark}
+              {t.evening}
             </button>
           </div>
         </div>
 
-        <div className="setting-row">
+        <div className="setting-group">
           <h3>{t.textSizeLabel}</h3>
-          <div className="choice-pills">
+          <div className="switch" role="group" aria-label={t.textSizeLabel}>
             {(['sm', 'md', 'lg'] as const).map((sz) => (
               <button
                 key={sz}
                 type="button"
-                className={`filter-pill ${prefs.textSize === sz ? 'active' : ''}`}
+                aria-pressed={prefs.textSize === sz}
                 onClick={() => updatePrefs({ textSize: sz })}
               >
                 {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
@@ -108,22 +105,32 @@ export const SettingsDialog: React.FC = () => {
           </div>
         </div>
 
-        <div className="setting-row">
+        <div className="setting-group">
           <h3>{t.accountLabel}</h3>
-          <p style={{ fontSize: '0.88rem', color: 'var(--ink-soft)' }}>{t.localOnlyNote}</p>
+          <p style={{ fontSize: 14.5, color: 'var(--soft)', marginBottom: 10 }}>{t.localOnlyNote}</p>
           {user ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 14px', borderRadius: 12, background: 'var(--paper)', border: '1px solid var(--rule)' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: '12px 14px',
+                border: '1.5px solid var(--ink)',
+                background: 'var(--typed)',
+              }}
+            >
               <div>
                 <div style={{ fontWeight: 700 }}>{user.displayName || user.email}</div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--ok)' }}>Cloud sync active</div>
+                <div style={{ fontSize: 13.5, color: 'var(--ok)' }}>{t.syncedNote}</div>
               </div>
-              <button type="button" className="btn-secondary" onClick={signOut}>
+              <button type="button" className="plain" onClick={signOut}>
                 <LogOut size={15} /> {t.signOut}
               </button>
             </div>
           ) : firebaseReady ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
-              <button type="button" className="btn-primary" onClick={signIn}>
+              <button type="button" className="plain solid" onClick={signIn}>
                 <LogIn size={16} /> {t.signInWithGoogle}
               </button>
               {authPromptFallback && (
@@ -131,19 +138,13 @@ export const SettingsDialog: React.FC = () => {
                   href={typeof window !== 'undefined' ? window.location.href : '/'}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-secondary"
+                  className="plain"
                 >
                   <ExternalLink size={15} /> {t.openInBrowser}
                 </a>
               )}
             </div>
-          ) : (
-            <p style={{ fontSize: '0.82rem', color: 'var(--ink-faint)' }}>
-              {prefs.uiLang === 'el'
-                ? 'Το cloud sync θα ενεργοποιηθεί μόλις συνδεθεί το Firebase Web SDK.'
-                : 'Cloud sync activates automatically once Firebase Web SDK is provisioned.'}
-            </p>
-          )}
+          ) : null}
         </div>
       </div>
     </dialog>

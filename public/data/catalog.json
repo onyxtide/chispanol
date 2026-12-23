@@ -10,7 +10,37 @@
       "intro_en": "18 stories that complement the HSK 1 vocabulary. Tap a word for its pinyin and meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 18,
       "minutes": 10,
-      "cover": "covers/h1.webp"
+      "cover": "covers/h1.webp",
+      "blurb_el": "",
+      "blurb_en": "",
+      "units": [
+        [
+          "Πρώτες μέρες",
+          "First days",
+          "Η Άννα φτάνει, βρίσκει δωμάτιο, μάθημα και μια φίλη",
+          "Anna arrives, finds a room, a lesson, and a friend"
+        ],
+        [
+          "Φαγητό, οικογένεια, γιατρός",
+          "Food, family, doctor",
+          "Ψώνια, μεσημεριανό, φωτογραφίες, πέντε χαρακτήρες",
+          "Shopping, lunch, photos, five characters"
+        ],
+        [
+          "Στην πόλη",
+          "In the city",
+          "Σινεμά, σχολή, σχολείο, η γειτονιά και τα κουτσομπολιά της",
+          "Cinema, college, school, the neighborhood and its gossip"
+        ],
+        [
+          "Δουλειά και σχέδια",
+          "Work and plans",
+          "Κούπες, ταξίδια, μια γάτα χωρίς εισιτήριο",
+          "Mugs, travels, a cat without a ticket"
+        ]
+      ],
+      "cloth": "#2f7371",
+      "height": 34
     },
     {
       "id": "h2",
@@ -22,7 +52,37 @@
       "intro_en": "15 stories that complement the HSK 2 vocabulary. Tap a word for its pinyin and meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 15,
       "minutes": 10,
-      "cover": "covers/h2.webp"
+      "cover": "covers/h2.webp",
+      "blurb_el": "",
+      "blurb_en": "",
+      "units": [
+        [
+          "Μαζί",
+          "Together",
+          "Διάβασμα, Πρωτοχρονιά, αγορές, ποδόσφαιρο",
+          "Reading, New Year, shopping, football"
+        ],
+        [
+          "Στον δρόμο",
+          "On the road",
+          "Οδηγίες, ξενοδοχείο, γενέθλια, παλιές ιστορίες",
+          "Directions, hotel, birthday, old stories"
+        ],
+        [
+          "Μικρές περιπέτειες",
+          "Little adventures",
+          "Ένα πουλί, μια χαμένη τσάντα, το Γκουιλίν, ένα προξενιό",
+          "A bird, a lost bag, Guilin, a matchmaker"
+        ],
+        [
+          "Προς την άνοιξη",
+          "Towards spring",
+          "Καιρός, νέο εξάμηνο και ένα μυστήριο στον πάνω όροφο",
+          "Weather, new semester, and an upstairs mystery"
+        ]
+      ],
+      "cloth": "#266a71",
+      "height": 26
     },
     {
       "id": "h3",
@@ -34,7 +94,43 @@
       "intro_en": "29 stories that complement the HSK 3 vocabulary. The first 26 solve a sixty-year-old mystery. Tap a word for its pinyin and meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 29,
       "minutes": 27,
-      "cover": "covers/h3.webp"
+      "cover": "covers/h3.webp",
+      "blurb_el": "Οι πρώτες 26 λύνουν ένα μυστήριο εξήντα χρόνων.",
+      "blurb_en": "The first 26 solve a sixty-year-old mystery.",
+      "units": [
+        [
+          "Η παλιά φωτογραφία",
+          "The old photograph",
+          "Ένα όνομα κάτω από χίλια φεγγάρια",
+          "A name under a thousand moons"
+        ],
+        [
+          "Στα ίχνη της",
+          "On her tracks",
+          "Σημειώματα, μια χαμένη γάτα, η βιβλιοθήκη, ένας αγώνας",
+          "Notes, a lost cat, the library, a race"
+        ],
+        [
+          "Χαρμπίν",
+          "Harbin",
+          "Ειδήσεις, βαλίτσα, ένα τρένο, μια πόλη από πάγο",
+          "News, suitcase, a train, an ice city"
+        ],
+        [
+          "Η συνάντηση",
+          "The meeting",
+          "Ένα τηλεφώνημα, μια άδεια, το χουτόνγκ, το νοσοκομείο",
+          "A phone call, a permit, the hutong, the hospital"
+        ],
+        [
+          "Μετά",
+          "After",
+          "Ερωτηματολόγιο, τούρτα, μουσική στη βροχή, ένα μπουκάλι στη θάλασσα",
+          "Questionnaire, cake, music in the rain, a message in a bottle"
+        ]
+      ],
+      "cloth": "#1e645e",
+      "height": 12
     },
     {
       "id": "h4",
@@ -46,7 +142,49 @@
       "intro_en": "40 stories that complement the HSK 4 vocabulary. A slow green train and a seat that someone pays for every day. Tap a word for its pinyin and meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 40,
       "minutes": 57,
-      "cover": "covers/h4.webp"
+      "cover": "covers/h4.webp",
+      "blurb_el": "Ένα αργό πράσινο τρένο και μια θέση που κάποιος πληρώνει κάθε μέρα.",
+      "blurb_en": "A slow green train and a seat that someone pays for every day.",
+      "units": [
+        [
+          "Αργό τρένο",
+          "Slow train",
+          "Μια δουλειά στο ραδιόφωνο και μια θέση που μένει άδεια",
+          "A radio job and a vacant position"
+        ],
+        [
+          "Επιβάτες",
+          "Passengers",
+          "Ένας καβγάς, ένα λάθος τρένο, ένας πιλότος, ένα παιδί που τρέχει",
+          "A fight, a wrong train, a pilot, a running child"
+        ],
+        [
+          "Η έρευνα",
+          "The investigation",
+          "Μια σύσκεψη, γράμματα, ένα σχολείο που κινείται, τριακόσια αβγά",
+          "A meeting, letters, a mobile school, three hundred eggs"
+        ],
+        [
+          "Ιστορίες από το παράθυρο",
+          "Stories from the window",
+          "Μια τίγρη, ο καύσωνας, οκτώ δευτερόλεπτα, γρίφοι",
+          "A tiger, the heatwave, eight seconds, riddles"
+        ],
+        [
+          "Το μυστικό",
+          "The secret",
+          "1978, αστέρια, φεγγαρόπιτες, μια γέννηση",
+          "1978, stars, mooncakes, a birth"
+        ],
+        [
+          "Το τελευταίο δρομολόγιο",
+          "The last route",
+          "Μια ανακοίνωση, πεντακόσιοι επιβάτες, ένα τέλος που δεν ήταν τέλος",
+          "An announcement, five hundred passengers, an ending that wasn’t an ending"
+        ]
+      ],
+      "cloth": "#2a5872",
+      "height": 20
     },
     {
       "id": "h5",
@@ -58,7 +196,49 @@
       "intro_en": "55 stories that complement the HSK 5 vocabulary. Four friends publish a neighborhood magazine, and every month someone slips an unsigned text under the door. Tap a word for its pinyin and meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 55,
       "minutes": 98,
-      "cover": "covers/h5.webp"
+      "cover": "covers/h5.webp",
+      "blurb_el": "Τέσσερις φίλοι βγάζουν περιοδικό γειτονιάς, και κάθε μήνα κάποιος αφήνει κάτω από την πόρτα ένα κείμενο χωρίς υπογραφή.",
+      "blurb_en": "Four friends publish a neighborhood magazine, and every month someone slips an unsigned text under the door.",
+      "units": [
+        [
+          "Τα πρώτα τεύχη",
+          "The first issues",
+          "Τεστ, οικονομική έκθεση, αγώνες κατοικιδίων, μια άσχημη πέτρα",
+          "Test, financial report, pet races, an ugly stone"
+        ],
+        [
+          "Άνθρωποι του σοκακιού",
+          "People of the alley",
+          "Ένας μάστορας, ένα δανειστήριο ομπρελών, ένα δέμα που μιλάει",
+          "A handyman, an umbrella-lending shop, a talking package"
+        ],
+        [
+          "Νύχτες και μυστικά",
+          "Nights and secrets",
+          "Ένας απατεώνας, ένας νυχτοφύλακας, δωρεάν παρηγοριά, μια κλεμμένη κρεπιέρα",
+          "A con artist, a night watchman, free comfort, a stolen crepe maker"
+        ],
+        [
+          "Ποιος γράφει;",
+          "Who is writing?",
+          "Σχέδιο δράσης, ένα χειρόγραφο, ζώδια, το φως στις τέσσερις",
+          "Action plan, a manuscript, horoscopes, the light at four"
+        ],
+        [
+          "Μικρή εγκυκλοπαίδεια",
+          "Small encyclopedia",
+          "Αλυσίδες λέξεων, κοτόσουπα, ένα γιγάντιο ντάμπλινγκ, ένα τρένο",
+          "Word chains, chicken soup, a giant dumpling, a train"
+        ],
+        [
+          "Η υπογραφή",
+          "The signature",
+          "Ένας γάμος, ένα παγκάκι, τα επείγοντα και ένα όνομα",
+          "A wedding, a bench, the emergency room, and a name"
+        ]
+      ],
+      "cloth": "#0f505b",
+      "height": 4
     },
     {
       "id": "h6",
@@ -70,7 +250,49 @@
       "intro_en": "53 stories that complement the HSK 6 vocabulary. Every Tuesday at four, someone loses a flawless item in the Beijing subway, and they are not happy when it is found for them. Tap a word for its pinyin and meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 53,
       "minutes": 129,
-      "cover": "covers/h6.webp"
+      "cover": "covers/h6.webp",
+      "blurb_el": "Κάθε Τρίτη στις τέσσερις κάποιος χάνει ένα άψογο αντικείμενο στο μετρό του Πεκίνου, και δεν χαίρεται όταν του το βρίσκουν.",
+      "blurb_en": "Every Tuesday at four, someone loses a flawless item in the Beijing subway, and they are not happy when it is found for them.",
+      "units": [
+        [
+          "Ο πρώτος μήνας",
+          "The first month",
+          "Τριάντα δύο πρόσωπα, ένας κανονισμός, μια χήνα, ένα παγούρι",
+          "Thirty-two faces, a regulation, a goose, a canteen"
+        ],
+        [
+          "Άνθρωποι και πράγματα",
+          "People and things",
+          "Δύο έρχου, ένα λαχείο, ένα σκουλαρίκι πριγκίπισσας",
+          "Two visitors, a lottery ticket, a princess earring"
+        ],
+        [
+          "Ο κύριος Τρίτη",
+          "Mr. Tuesday",
+          "Μια έκθεση με διαγράμματα, ένα μετάλλιο, η νύχτα της καταιγίδας",
+          "An exhibition with charts, a medal, the night of the storm"
+        ],
+        [
+          "Στα ίχνη του",
+          "On his tracks",
+          "Ένας κωδικός σε δαχτυλίδι, μια κούκλα βιτρίνας, ένα όνομα",
+          "A ring code, a storefront mannequin, a name"
+        ],
+        [
+          "Μικρές αναζητήσεις",
+          "Small searches",
+          "Σύννεφα στα ηχεία, ένα αμαξίδιο, γάντια, σκίτσα στον πάγο",
+          "Clouds on the speakers, a wheelchair, gloves, ice sketches"
+        ],
+        [
+          "Αυτά που μένουν",
+          "What remains",
+          "Μια λίμνη χωρίς όνομα, γρίφοι, σκάκι χωρίς στρατηγό, ένα αδιάβροχο",
+          "A nameless lake, riddles, chess without a general, a raincoat"
+        ]
+      ],
+      "cloth": "#386349",
+      "height": 12
     },
     {
       "id": "h7",
@@ -82,7 +304,55 @@
       "intro_en": "45 stories that complement the HSK 7 vocabulary. Nineteen film cans from 1987, an endless movie, and an entire courtyard that decides to shoot it. Tap a word for its pinyin and meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 45,
       "minutes": 129,
-      "cover": "covers/h7.webp"
+      "cover": "covers/h7.webp",
+      "blurb_el": "Δεκαεννιά κουτιά φιλμ από το 1987, μια ταινία χωρίς τέλος, και μια ολόκληρη αυλή που αποφασίζει να το γυρίσει.",
+      "blurb_en": "Nineteen film cans from 1987, an endless movie, and an entire courtyard that decides to shoot it.",
+      "units": [
+        [
+          "Δεκαεννιά κουτιά",
+          "Nineteen cans",
+          "Μια αγγελία, ένας προϋπολογισμός, μια άδεια για χιόνι, εκατόν έξι υποψήφιοι",
+          "An ad, a budget, a snow day permit, one hundred and six applicants"
+        ],
+        [
+          "Πώς γυρίζεται μια ταινία",
+          "How a movie is made",
+          "Δημοπρασία, συνταγές ήχων, εφτά ποτάμια, η πρώτη μέρα που πάνε όλα στραβά",
+          "Auction, sound recipes, seven rivers, the first day everything goes wrong"
+        ],
+        [
+          "Τριάντα κενές μέρες",
+          "Thirty empty days",
+          "Ένας ντετέκτιβ με ανάποδη εφημερίδα, μια φήμη, μια διάγνωση, ένα γράμμα δικηγόρου",
+          "A detective with an upside-down newspaper, a rumor, a diagnosis, a lawyer’s letter"
+        ],
+        [
+          "Έντεκα κουτιά φαγητού",
+          "Eleven food containers",
+          "Χιονοπόλεμος, έντεκα εκθέσεις, μια εξομολόγηση, ένα μενού τριάντα ημερών",
+          "Snowball fight, eleven reports, a confession, a thirty-day menu"
+        ],
+        [
+          "Το χωριό στο ποτάμι",
+          "The village by the river",
+          "Δύο εισιτήρια, ένα μάθημα σχεδίου, ένας αγώνας που σταματάει στις δώδεκα",
+          "Two tickets, a drawing lesson, a match stopping at twelve"
+        ],
+        [
+          "Όταν λεπταίνει ο πάγος",
+          "When the ice thins",
+          "Ένας καβγάς σε δύο εκδοχές, δέκα κανόνες, μια βίδα, πατάτες αντί για γράμματα",
+          "A fight in two versions, ten rules, a screw, potatoes instead of letters"
+        ],
+        [
+          "Το πέρασμα",
+          "The crossing",
+          "Μια διάσκεψη στη γέφυρα, έντεκα ονόματα, τέσσερα λεπτά, μία κριτική",
+          "A bridge conference, eleven names, four minutes, a review"
+        ]
+      ],
+      "cloth": "#24414d",
+      "height": 0
     },
     {
       "id": "h8",
@@ -94,7 +364,49 @@
       "intro_en": "45 stories that complement the HSK 8 vocabulary. A teahouse where you only argue about the opinion you don't have, a red letter on the wall, and thirty-six houses that must decide. Tap a word for its pinyin and meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 45,
       "minutes": 144,
-      "cover": "covers/h8.webp"
+      "cover": "covers/h8.webp",
+      "blurb_el": "Ένα τεϊοποτείο όπου μαλώνεις μόνο για τη γνώμη που δεν έχεις, ένα κόκκινο γράμμα στον τοίχο, και τριάντα έξι σπίτια που πρέπει ν’ αποφασίσουν.",
+      "blurb_en": "A teahouse where you only argue about the opinion you don’t have, a red letter on the wall, and thirty-six houses that must decide.",
+      "units": [
+        [
+          "Ζητείται αντίπαλος",
+          "Opponent wanted",
+          "Μια αγγελία, ένας κανόνας, ένας τοίχος που μιλάει, μια καρέκλα που χαμηλώνει",
+          "An ad, a rule, a talking wall, a lowering chair"
+        ],
+        [
+          "Τριάντα έξι σπίτια",
+          "Thirty-six houses",
+          "Μια διαφήμιση σε δύο εκδοχές, τρία πράγματα, η δίκη μιας γάτας, μια ροδιά κάτω από γέφυρα",
+          "An advertisement in two versions, three things, the trial of a cat, a pomegranate tree under a bridge"
+        ],
+        [
+          "Η τέχνη του καβγά",
+          "The art of fighting",
+          "Ένα ψυγείο με σημειώματα, μια αληθινή συγγνώμη, χοτ ποτ, η νύχτα χωρίς φωνή",
+          "A fridge with notes, a true apology, hot pot, the voiceless night"
+        ],
+        [
+          "Παλιές πέτρες",
+          "Old stones",
+          "Σαράντα χρόνια καβγά, μια στήλη κάτω από το πάτωμα, η μάχη για τα σχοινόπρασα, πέντε πεταλούδες",
+          "Forty years of fighting, a column under the floor, the battle for chives, five butterflies"
+        ],
+        [
+          "Η ψηφοφορία",
+          "The vote",
+          "Μια δημοκρατία για μία μέρα, εφτά σχέδια, ένα σκοινί, τριάντα έξι λόγοι",
+          "A democracy for a day, seven plans, a rope, thirty-six reasons"
+        ],
+        [
+          "Το δεύτερο βράσιμο",
+          "The second brewing",
+          "Μια συμφωνία με σημειώσεις στο περιθώριο, μια ξεναγός από το μέλλον, ένα γράμμα, μια φράση",
+          "An agreement with marginal notes, a tour guide from the future, a letter, a phrase"
+        ]
+      ],
+      "cloth": "#47715f",
+      "height": 9
     },
     {
       "id": "h9",
@@ -106,7 +418,55 @@
       "intro_en": "46 stories that complement the HSK 9 vocabulary. An alley doesn't fit in three lines and writes its own encyclopedia. All entries are real, only one is fake. Tap a word for its pinyin and meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 46,
       "minutes": 157,
-      "cover": "covers/h9.webp"
+      "cover": "covers/h9.webp",
+      "blurb_el": "Ένα σοκάκι δεν χωράει σε τρεις γραμμές και γράφει την εγκυκλοπαίδειά του. Όλα τα λήμματα είναι αληθινά, μόνο ένα είναι ψεύτικο.",
+      "blurb_en": "An alley doesn’t fit in three lines and writes its own encyclopedia. All entries are real, only one is fake.",
+      "units": [
+        [
+          "Τρεις γραμμές",
+          "Three lines",
+          "Ένα έντυπο, μια αρχισυντάκτρια, λάχανα, ένα «όχι» με δύο σημασίες, ένα παπούτσι",
+          "A form, an editor-in-chief, cabbages, a ‘no’ with two meanings, a shoe"
+        ],
+        [
+          "Λήμματα και αντιγραφείς",
+          "Entries and copyists",
+          "Μια πειρατική έκδοση, μια χήνα με μυστικό, η μέρα που τη λένε «μια άλλη μέρα»",
+          "A pirate edition, a goose with a secret, the day called ‘another day’"
+        ],
+        [
+          "Μια κενή σελίδα",
+          "A blank page",
+          "Δεκατρείς ορισμοί που απορρίφθηκαν, μια προίκα, ένα πηγάδι, ένα γράμμα από την Αθήνα",
+          "Thirteen rejected definitions, a dowry, a well, a letter from Athens"
+        ],
+        [
+          "Οι γείτονες",
+          "The neighbors",
+          "Ένα παγκάκι για παράπονα, δύο γιαγιάδες, ένα μπολ σούπα στο λεωφορείο, το προζύμι",
+          "A complaint bench, two grandmothers, a bowl of soup on the bus, the sourdough"
+        ],
+        [
+          "Λόγια και σιωπές",
+          "Words and silences",
+          "Ένα λιμάνι για εννιά ώρες, παροιμίες που μαλώνουν, μια ταινία χωρίς εικόνα",
+          "A nine-hour port, arguing proverbs, a movie without images"
+        ],
+        [
+          "Αληθινό ή ψεύτικο",
+          "True or false",
+          "Η παγίδα, η Κυψέλη, είκοσι έξι βήματα, η νύχτα της βροχής",
+          "The trap, Kypseli, twenty-six steps, the rainy night"
+        ],
+        [
+          "Η πόρτα",
+          "The door",
+          "Μια αναχώρηση, γραπτά από μακριά, δύο διορθώσεις και το τελευταίο λήμμα",
+          "A departure, writings from afar, two corrections, and the last entry"
+        ]
+      ],
+      "cloth": "#173b3c",
+      "height": 2
     },
     {
       "id": "a1",
@@ -118,7 +478,43 @@
       "intro_en": "26 stories that complement A1 vocabulary. Tap any word for its meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 26,
       "minutes": 19,
-      "cover": "covers/a1.webp"
+      "cover": "covers/a1.webp",
+      "blurb_el": "",
+      "blurb_en": "",
+      "units": [
+        [
+          "Ξανά στη Μαδρίτη",
+          "Back in Madrid",
+          "Δωμάτιο, παρεξηγήσεις και ένας χάρτης σε χαρτοπετσέτα",
+          "A room, misunderstandings, and a napkin map"
+        ],
+        [
+          "Η ζωή στο σπίτι",
+          "Life at home",
+          "Μενού, ψώνια, πρόγραμμα, σινεμά, ποδόσφαιρο",
+          "Menus, shopping, schedule, cinema, football"
+        ],
+        [
+          "Έξω από το σπίτι",
+          "Outside the house",
+          "Γιατρός, Σεγκόβια, θάλασσα, δουλειά, αινίγματα",
+          "Doctor, Segovia, sea, work, riddles"
+        ],
+        [
+          "Η γειτονιά",
+          "The neighborhood",
+          "Γιορτή, θέατρο, ένα τέλειο προφίλ, μια αστυνομική υπόθεση",
+          "Celebration, theater, a perfect profile, a police case"
+        ],
+        [
+          "Προς το καλοκαίρι",
+          "Toward summer",
+          "Διαγώνισμα, το ζευγάρι του δεύτερου, σχέδια, ένα γράμμα",
+          "Test, the couple on the second floor, plans, a letter"
+        ]
+      ],
+      "cloth": "#9c5019",
+      "height": 22
     },
     {
       "id": "a2",
@@ -130,7 +526,55 @@
       "intro_en": "70 stories that complement A2 vocabulary. A group writes a travel guide for small things, and someone always arrives first. Tap any word for its meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 70,
       "minutes": 75,
-      "cover": "covers/a2.webp"
+      "cover": "covers/a2.webp",
+      "blurb_el": "Μια παρέα γράφει έναν ταξιδιωτικό οδηγό για μικρά πράγματα, και κάποιος φτάνει πάντα πρώτος.",
+      "blurb_en": "A group writes a travel guide for small things, and someone always arrives first.",
+      "units": [
+        [
+          "Ο διαγωνισμός",
+          "The competition",
+          "Μια ομάδα, ένας αντίπαλος με καπέλο, εννέα Γκαρθία",
+          "A team, a rival with a hat, nine Garcias"
+        ],
+        [
+          "Στον δρόμο",
+          "On the road",
+          "Μοναστήρι, κόλπος, δάσος, έρημος, Αλάμπρα",
+          "Monastery, bay, forest, desert, Alhambra"
+        ],
+        [
+          "Μικρές εφευρέσεις",
+          "Small inventions",
+          "Σφυρίγματα, φαρμακείο βιβλίων, δείπνο στα σκοτεινά, ένα αργό τρένο",
+          "Whistles, book pharmacy, dinner in the dark, a slow train"
+        ],
+        [
+          "Ένας τόπος, μια ιστορία",
+          "One place, one story",
+          "Κάρο εναντίον αυτοκινήτου, χελώνες, σύνορα μέσα σε μπαρ, παέγια για χίλιους",
+          "Cart versus car, turtles, borders inside bars, paella for a thousand"
+        ],
+        [
+          "Το ίχνος του ακορντεόν",
+          "The accordion’s trail",
+          "Ένας ήχος τριών δευτερολέπτων, ένας θεός, ένα χαμένο γράμμα",
+          "A three-second sound, a god, a lost letter"
+        ],
+        [
+          "Οι ύποπτοι",
+          "The suspects",
+          "Φάκελος έρευνας, φαντάσματα, συγγνώμες, ένα χαμένο τετράδιο",
+          "Investigation file, ghosts, apologies, a lost notebook"
+        ],
+        [
+          "Τραπέζι για έξι",
+          "Table for six",
+          "Βιβλιοπωλείο, πισίνα, άνεμος, και η αλήθεια πίσω από την πόρτα της κουζίνας",
+          "Bookstore, pool, wind, and the truth behind the kitchen door"
+        ]
+      ],
+      "cloth": "#a94c26",
+      "height": 6
     },
     {
       "id": "b1",
@@ -142,7 +586,55 @@
       "intro_en": "75 stories that complement B1 vocabulary. An accordion goes missing at a party, and no one knows the name of the person who played it. Tap any word for its meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 75,
       "minutes": 132,
-      "cover": "covers/b1.webp"
+      "cover": "covers/b1.webp",
+      "blurb_el": "Ένα ακορντεόν χάνεται σε μια γιορτή, και κανείς δεν ξέρει πώς λένε τον άνθρωπο που το έπαιζε.",
+      "blurb_en": "An accordion goes missing at a party, and no one knows the name of the person who played it.",
+      "units": [
+        [
+          "Η εξαφάνιση",
+          "The disappearance",
+          "Μια μπόρα, μια μήνυση χωρίς όνομα, ένα τραπέζι με υπόπτους",
+          "A storm, an anonymous lawsuit, a table of suspects"
+        ],
+        [
+          "Φήμες και ενδείξεις",
+          "Rumors and clues",
+          "Ραδιόφωνο, ένα τσίρκο, ένα λεξικό, μια άδεια καρέκλα",
+          "Radio, a circus, a dictionary, an empty chair"
+        ],
+        [
+          "Η έρευνα της γειτονιάς",
+          "The neighborhood inquiry",
+          "Μαντεία, ντόμινο, δημοπρασία, ένα ακορντεόν με πυρετό",
+          "Divination, dominoes, auction, an accordion with a fever"
+        ],
+        [
+          "Ο δρόμος για τον Βορρά",
+          "The road to the North",
+          "Ένας ξιφίας στην οροφή, ομίχλη, εμπανάδα, ένα εργαστήρι με μαριονέτες",
+          "A swordfish on the ceiling, fog, empanada, a puppet workshop"
+        ],
+        [
+          "Ο φάρος και η Λισαβόνα",
+          "The lighthouse and Lisbon",
+          "Ένα δείπνο χωρίς ερωτήσεις, σαράντα έξι επίθετα, ένα συμβόλαιο",
+          "A dinner without questions, forty-six adjectives, a contract"
+        ],
+        [
+          "Η προετοιμασία",
+          "The preparation",
+          "Μαρμελάδες, ένα πούμα, το πρώτο μάθημα, διακόσιες προσκλήσεις",
+          "Jams, a cougar, the first lesson, two hundred invitations"
+        ],
+        [
+          "Η συναυλία",
+          "The concert",
+          "Νανουρίσματα, θέσεις, ένας λόγος που δεν διαβάστηκε, και μετά",
+          "Lullabies, seats, an unread speech, and then"
+        ]
+      ],
+      "cloth": "#8a2e18",
+      "height": 0
     },
     {
       "id": "b2",
@@ -154,7 +646,55 @@
       "intro_en": "71 stories that complement B2 vocabulary. A basement radio station finds an old painting behind the insulation with a small fly in the corner. Tap any word for its meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 71,
       "minutes": 150,
-      "cover": "covers/b2.webp"
+      "cover": "covers/b2.webp",
+      "blurb_el": "Ένας ραδιοφωνικός σταθμός σε υπόγειο βρίσκει πίσω από τη μόνωση έναν παλιό πίνακα με μια μικρή μύγα στη γωνία.",
+      "blurb_en": "A basement radio station finds an old painting behind the insulation with a small fly in the corner.",
+      "units": [
+        [
+          "Radio Sótano",
+          "Radio Sótano",
+          "Μια συχνότητα, ένα υπόγειο, ένα εύρημα πίσω από τη μόνωση",
+          "A frequency, a basement, a find behind the insulation"
+        ],
+        [
+          "Γνήσιο ή αντίγραφο",
+          "Genuine or copy",
+          "Μέιλ ενός εμπόρου, έργα που στάζουν, το εγκώμιο μιας μύγας",
+          "A merchant’s emails, dripping projects, the praise of a fly"
+        ],
+        [
+          "Τα δώδεκα αντίγραφα",
+          "The twelve copies",
+          "Χρώματα, ένα χρηματιστήριο, καλαμαράκια στον οδοντίατρο, ένας πρέσβης",
+          "Colors, a stock market, squid at the dentist, an ambassador"
+        ],
+        [
+          "Η γειτονιά μιλάει",
+          "The neighborhood speaks",
+          "Βάιραλ, μια μονή, μια ουρά, η νύχτα του νερού",
+          "Viral, a monastery, a queue, the night of water"
+        ],
+        [
+          "Ίχνη της Αντέλα",
+          "Traces of Adela",
+          "Ένας πράκτορας, μια νεκρολογία με καθυστέρηση, ένα δείπνο στον συμβολαιογράφο",
+          "An agent, a delayed obituary, a dinner at the notary’s"
+        ],
+        [
+          "Πριν από τη βραδιά",
+          "Before the evening",
+          "Μια ταράτσα, η γραμμή δώδεκα, χρώματα από το τηλέφωνο",
+          "A rooftop, the number twelve bus, colors over the phone"
+        ],
+        [
+          "Δεκατέσσερις Αυγούστου",
+          "August fourteenth",
+          "Οδηγίες για το σκοτάδι, ένας πίνακας που ακούγεται, και το μέλλον",
+          "Instructions for the dark, a painting you can hear, and the future"
+        ]
+      ],
+      "cloth": "#a33f2b",
+      "height": 12
     },
     {
       "id": "c1",
@@ -166,7 +706,55 @@
       "intro_en": "83 stories that complement C1 vocabulary. A village needs eight residents to exist. It has seven, and one whom no one has ever seen. Tap any word for its meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 83,
       "minutes": 214,
-      "cover": "covers/c1.webp"
+      "cover": "covers/c1.webp",
+      "blurb_el": "Ένα χωριό χρειάζεται οχτώ κατοίκους για να υπάρχει. Έχει εφτά, κι έναν που κανείς δεν τον έχει δει.",
+      "blurb_en": "A village needs eight residents to exist. It has seven, and one whom no one has ever seen.",
+      "units": [
+        [
+          "Εφτά πόρτες και μισή",
+          "Seven and a half doors",
+          "Μια αγγελία, ένα γράμμα, ένα ζεστό πιάτο στο σκαλοπάτι",
+          "An ad, a letter, a hot dish on the doorstep"
+        ],
+        [
+          "Ο άνθρωπος στα χαρτιά",
+          "The man on paper",
+          "Σχολικό αρχείο, βιογραφικό, μια δίκη 139 ετών, οχτώ κεριά",
+          "School record, CV, a 139-year-old trial, eight candles"
+        ],
+        [
+          "Αύγουστος",
+          "August",
+          "Πρωτοχρονιά με παλτό, ξαδέρφια, μελίσσια, ένας σύμβουλος με χαρτοφύλακα",
+          "New Year’s in a coat, cousins, beehives, a consultant with a briefcase"
+        ],
+        [
+          "Ίχνη",
+          "Traces",
+          "Κυνηγοί φαντασμάτων, αστερισμοί, ένας φακός, μια εξομολόγηση",
+          "Ghost hunters, constellations, a flashlight, a confession"
+        ],
+        [
+          "Η επιθεωρήτρια",
+          "The inspector",
+          "Λογαριασμοί που βγαίνουν, ίδια καπέλα, ένα ανώνυμο γράμμα με διορθώσεις",
+          "Accounts balancing, identical hats, an anonymous letter with corrections"
+        ],
+        [
+          "Η επισκέπτρια",
+          "The visitor",
+          "Γράμματα τριάντα ενός χρόνων, ένα ταξίδι, εφτά πουκάμισα",
+          "Thirty-one-year-old letters, a trip, seven shirts"
+        ],
+        [
+          "Τριάντα Σεπτεμβρίου",
+          "September thirtieth",
+          "Ένα εργαστήρι, ένα πηγάδι, μια καμπάνα, ένας αποχαιρετισμός",
+          "A workshop, a well, a bell, a farewell"
+        ]
+      ],
+      "cloth": "#64271c",
+      "height": 0
     },
     {
       "id": "c2",
@@ -178,7 +766,43 @@
       "intro_en": "55 stories that complement C2 vocabulary. A company buys the word \"gracias\" and charges five cents a time. A village with eleven residents decides never to say it again. Tap any word for its meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
       "count": 55,
       "minutes": 164,
-      "cover": "covers/c2.webp"
+      "cover": "covers/c2.webp",
+      "blurb_el": "Μια εταιρεία αγοράζει τη λέξη «gracias» και τη χρεώνει πέντε λεπτά τη φορά. Ένα χωριό με έντεκα κατοίκους αποφασίζει να μην την ξαναπεί.",
+      "blurb_en": "A company buys the word “gracias” and charges five cents a time. A village with eleven residents decides never to say it again.",
+      "units": [
+        [
+          "Η λέξη με τιμολόγιο",
+          "The invoiced word",
+          "Μια πέτρα που χρωστάει, ένα χωριό που σωπαίνει, ένας δικαστής ενενήντα ενός ετών",
+          "A stone that owes, a silent village, a ninety-one-year-old judge"
+        ],
+        [
+          "Πώς το λες χωρίς να το πεις",
+          "How to say it without saying it",
+          "Μια δημοπρασία, μια ντουλάπα με βαριές λέξεις, ένα παραμύθι, ένα ταξί",
+          "An auction, a wardrobe of heavy words, a fairy tale, a taxi"
+        ],
+        [
+          "Η κίνηση",
+          "The movement",
+          "Μια καλόγρια, μια μάχη υποκλίσεων, μια μπαλάντα, μια μάρτυρας από τη Βιάνα",
+          "A nun, a bowing match, a ballad, a witness from Viana"
+        ],
+        [
+          "Η δίκη",
+          "The trial",
+          "Ένας πραγματογνώμονας, ένα σαλιγκάρι, μια σαπουνόπερα, η νύχτα της κληματαριάς",
+          "An expert witness, a snail, a soap opera, the night of the grapevine"
+        ],
+        [
+          "Πέντε λεπτά",
+          "Five minutes",
+          "Μια εφαρμογή που σβήνει, ένα ποτήρι νερό, μια διαθήκη, μια καρέκλα ελεύθερη",
+          "A fading app, a glass of water, a will, a vacant chair"
+        ]
+      ],
+      "cloth": "#8a5f12",
+      "height": 16
     }
   ]
 }

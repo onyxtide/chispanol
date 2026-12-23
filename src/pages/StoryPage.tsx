@@ -2,36 +2,56 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  ArrowRight,
   Bookmark,
   BookmarkCheck,
-  BookOpen,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
+  Check,
   Headphones,
-  HelpCircle,
   Pause,
   Play,
   RotateCcw,
   Sliders,
-  Sparkles,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
+import { useWordCard } from '../state/WordCardContext';
 import { getDict } from '../i18n';
 import { levelCoverUrl, storyAudioUrl, storyImageUrl } from '../config';
+import { loadLanguageDict } from '../data/dictStore';
 import { soundscapeEngine } from '../audio/SoundscapeEngine';
 import { ExerciseEngine } from '../components/ExerciseEngine';
-import type { LevelData, Sentence, Story, Token } from '../types';
+import {
+  LEVEL_CLOTH,
+  LEVEL_CODES,
+  formatTime,
+  hyphenateGreek,
+  localizeText,
+  paperLabel,
+  spriteCellStyle,
+  typewriterQuotes,
+} from '../utils/textHelpers';
+import type { LevelData, PaperKind, Sentence, Story, Token } from '../types';
 
-function formatTime(sec: number): string {
-  if (!Number.isFinite(sec) || sec < 0) return '0:00';
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${String(s).padStart(2, '0')}`;
+const SPEED_OPTIONS = [0.5, 0.75, 0.9, 1, 1.15, 1.25, 1.5];
+
+const LEAD_PUNCT_RE = /^([¡¿«“"'(\[]+)/;
+const TRAIL_PUNCT_RE = /([.,!?;:»”"')\]。，！？、：；…]+)$/;
+
+function splitTokenPunct(raw: string): { pre: string; word: string; post: string } {
+  let s = raw;
+  let pre = '';
+  let post = '';
+  const lm = s.match(LEAD_PUNCT_RE);
+  if (lm) {
+    pre = lm[1];
+    s = s.slice(pre.length);
+  }
+  const tm = s.match(TRAIL_PUNCT_RE);
+  if (tm) {
+    post = tm[1];
+    s = s.slice(0, s.length - post.length);
+  }
+  return { pre, word: s, post };
 }
 
 export const StoryPage: React.FC = () => {
@@ -49,16 +69,16 @@ export const StoryPage: React.FC = () => {
     toggleSaveWord,
     isWordSaved,
   } = useApp();
+  const { registerPlaySentence, hideWordCard } = useWordCard();
   const t = getDict(prefs.uiLang);
 
   const [level, setLevel] = useState<LevelData | null>(null);
+  const [paperOverride, setPaperOverride] = useState<PaperKind | null>(null);
   const [activeTab, setActiveTab] = useState<'story' | 'vocab' | 'grammar' | 'questions' | 'exercise'>('story');
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [mixerOpen, setMixerOpen] = useState(false);
-  const [selectedToken, setSelectedToken] = useState<{ token: Token; sentence: Sentence } | null>(null);
-  const [revealedTrans, setRevealedTrans] = useState<Record<number, boolean>>({});
   const [revealedAnswers, setRevealedAnswers] = useState<Record<number, boolean>>({});
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -66,6 +86,7 @@ export const StoryPage: React.FC = () => {
   const rafRef = useRef<number>(0);
 
   useEffect(() => {
+    setLevel(null);
     fetch(`/data/levels/${levelId}.json`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d: LevelData | null) => setLevel(d))
@@ -77,18 +98,24 @@ export const StoryPage: React.FC = () => {
     [level, num]
   );
 
+  // Lazy-load full R2 dictionary shards for this story's language
+  useEffect(() => {
+    if (level?.lang) {
+      loadLanguageDict(level.lang);
+    }
+  }, [level?.lang]);
+
   const prevStory = useMemo(() => level?.stories.find((s) => s.n === num - 1), [level, num]);
   const nextStory = useMemo(() => level?.stories.find((s) => s.n === num + 1), [level, num]);
-
   const cue = story ? soundscapes?.stories?.[story.id] : undefined;
 
-  // Reset state when chapter changes
+  // Reset per-chapter state
   useEffect(() => {
     window.scrollTo(0, 0);
+    hideWordCard();
+    setPaperOverride(null);
     setIsPlaying(false);
     setCurrentTime(0);
-    setSelectedToken(null);
-    setRevealedTrans({});
     setRevealedAnswers({});
     setActiveTab('story');
     stopAtRef.current = null;
@@ -102,24 +129,23 @@ export const StoryPage: React.FC = () => {
       soundscapeEngine.stopAll();
       cancelAnimationFrame(rafRef.current);
     };
-  }, [levelId, story?.id]);
+  }, [levelId, story?.id, hideWordCard, markStoryVisited]);
 
-  // Apply playbackRate to <audio>
   useEffect(() => {
     if (audioRef.current) {
       audioRef.current.playbackRate = prefs.playbackRate;
     }
   }, [prefs.playbackRate]);
 
-  // MediaSession lock-screen / Android notification metadata
+  // Lock-screen / Android MediaSession metadata
   useEffect(() => {
     if (!story || !('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: story.title,
-      artist: `Chispañol · ${story.level}`,
-      album: level ? (prefs.uiLang === 'en' && level.title_en ? level.title_en : level.title) : story.level,
+      artist: `Chispañol, ${story.level}`,
+      album: level ? localizeText(prefs.uiLang, level.title, level.title_en || level.title) : story.level,
       artwork: [
-        { src: storyImageUrl(levelId, story.n), sizes: '560x320', type: 'image/webp' },
+        { src: storyImageUrl(levelId, story.n), sizes: '1024x585', type: 'image/webp' },
         { src: levelCoverUrl(levelId), sizes: '720x411', type: 'image/webp' },
       ],
     });
@@ -127,7 +153,7 @@ export const StoryPage: React.FC = () => {
     navigator.mediaSession.setActionHandler('pause', () => audioRef.current?.pause());
   }, [story, level, levelId, prefs.uiLang]);
 
-  // 60fps Karaoke & Soundscape SFX tick loop
+  // 60fps karaoke & SFX loop
   useEffect(() => {
     if (!isPlaying) return;
     const loop = () => {
@@ -176,12 +202,12 @@ export const StoryPage: React.FC = () => {
       if (!story || !audioRef.current) return;
       const se = story.sentences.find((s) => s.n === sentNum);
       if (!se || !se.tokens?.length) return;
-      const times = se.tokens
+      const timed = se.tokens
         .filter((tk) => typeof tk.s === 'number' && typeof tk.e === 'number')
         .map((tk) => [tk.s!, tk.e!]);
-      if (!times.length) return;
-      const start = Math.max(0, times[0][0] - 0.05);
-      const end = times[times.length - 1][1] + 0.12;
+      if (!timed.length) return;
+      const start = Math.max(0, timed[0][0] - 0.05);
+      const end = timed[timed.length - 1][1] + 0.12;
       soundscapeEngine.setExerciseDuck(cleanVoice);
       const a = audioRef.current;
       a.currentTime = start;
@@ -193,7 +219,12 @@ export const StoryPage: React.FC = () => {
     [story, prefs.playbackRate]
   );
 
-  // Determine active sentence & token for karaoke highlight
+  // Allow pinned WordIndexCard to trigger sentence playback
+  useEffect(() => {
+    registerPlaySentence((sn) => playSentenceByNum(sn, false));
+    return () => registerPlaySentence(null);
+  }, [registerPlaySentence, playSentenceByNum]);
+
   const activeSentenceNum = useMemo(() => {
     if (!story || currentTime <= 0.01) return null;
     for (const se of story.sentences) {
@@ -208,68 +239,296 @@ export const StoryPage: React.FC = () => {
 
   if (!level || !story) {
     return (
-      <main className="wrap-narrow" style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--ink-faint)' }}>
-        Loading story…
+      <main className="reading">
+        <div className="wrap" style={{ paddingBlock: 48, color: 'var(--soft)' }}>
+          {localizeText(prefs.uiLang, 'Φόρτωση...', 'Loading...')}
+        </div>
       </main>
     );
   }
 
+  const isZh = story.lang === 'zh';
+  const langAttr = isZh ? 'zh-Hans' : 'es';
+  const activePaper: PaperKind = paperOverride || story.paper || 'b';
+  const code = LEVEL_CODES[levelId] || story.level;
+  const bookTitle = localizeText(prefs.uiLang, level.title, level.title_en || level.title);
+  const transTitle = localizeText(prefs.uiLang, story.title_el, story.title_en || story.title_el);
+  const formLabel = localizeText(prefs.uiLang, story.form, story.form_en || story.form);
+  const metaLine = localizeText(prefs.uiLang, story.meta, story.meta_en || story.meta);
+  const openPrompt = localizeText(prefs.uiLang, story.open || '', story.open_en || story.open || '');
   const isRead = progress.readStories.includes(story.id);
-  const transTitle = prefs.uiLang === 'en' && story.title_en ? story.title_en : story.title_el;
-  const metaLine = prefs.uiLang === 'en' && story.meta_en ? story.meta_en : story.meta;
-  const formLabel = prefs.uiLang === 'en' && story.form_en ? story.form_en : story.form;
-  const openPrompt = prefs.uiLang === 'en' && story.open_en ? story.open_en : story.open;
-
   const sceneSummary = cue
-    ? `${t.sceneLabels[cue.amb] || cue.amb} · ${t.sceneLabels[cue.mus] || cue.mus}`
-    : t.soundscape;
+    ? `${t.sceneLabels[cue.amb] || cue.amb}, ${t.sceneLabels[cue.mus] || cue.mus}`
+    : t.soundscapeOn;
 
-  const speeds = [0.75, 0.9, 1.0, 1.15, 1.25];
-  const cycleSpeed = () => {
-    const idx = speeds.indexOf(prefs.playbackRate);
-    const next = speeds[(idx + 1) % speeds.length];
-    updatePrefs({ playbackRate: next });
+  const renderTokens = (se: Sentence) => {
+    const toks = se.tokens || [];
+    if (toks.length === 0) return se.text;
+    return toks.map((tk: Token, ti: number) => {
+      const { pre, word, post } = isZh ? { pre: '', word: tk.t, post: '' } : splitTokenPunct(tk.t);
+      const isGlossable = Boolean(word && (tk.gloss || tk.gloss_en || tk.py || tk.lemma));
+      const isKaraoke =
+        isPlaying &&
+        typeof tk.s === 'number' &&
+        typeof tk.e === 'number' &&
+        currentTime >= tk.s - 0.03 &&
+        currentTime <= tk.e + 0.06;
+      const dictKey = isZh ? `zh:${word}` : `es:${(tk.lemma || word).toLowerCase()}`;
+      const extra = isZh ? tk.py || '' : tk.tense || '';
+      const addSpace = !isZh && ti < toks.length - 1;
+      const showPy = isZh && Boolean(tk.py) && prefs.pinyinMode === 'all';
+
+      if (!isGlossable) {
+        return (
+          <React.Fragment key={ti}>
+            <span className={isKaraoke ? 'w karaoke' : undefined}>{tk.t}</span>
+            {addSpace ? ' ' : ''}
+          </React.Fragment>
+        );
+      }
+
+      const wNode = (
+        <span
+          className={`w${isKaraoke ? ' karaoke' : ''}`}
+          role="button"
+          tabIndex={ti === 0 ? 0 : -1}
+          data-k={dictKey}
+          data-x={extra}
+          data-form={word}
+          data-el={tk.gloss || ''}
+          data-en={tk.gloss_en || tk.gloss || ''}
+          data-sid={story.id}
+          data-sn={se.n}
+        >
+          {word}
+        </span>
+      );
+
+      return (
+        <React.Fragment key={ti}>
+          {pre}
+          {showPy ? (
+            <span className="tok-rub">
+              <span className="py">{tk.py}</span>
+              {wNode}
+            </span>
+          ) : (
+            wNode
+          )}
+          {post}
+          {addSpace ? ' ' : ''}
+        </React.Fragment>
+      );
+    });
   };
 
-  return (
-    <main className="story-shell">
-      <div className="wrap-narrow">
-        <div className="crumb-row">
-          <Link to={`/level/${levelId}`} className="back-link">
-            <ArrowLeft size={16} /> {t.backToLevel} ({story.level})
-          </Link>
-          <button
-            type="button"
-            className={`chip-btn ${isRead ? 'active' : ''}`}
-            onClick={() => toggleStoryRead(story.id)}
-          >
-            <CheckCircle2 size={15} /> {isRead ? t.markedRead : t.markRead}
-          </button>
-        </div>
+  const renderTranslatedText = (se: Sentence, forPaper: PaperKind) => {
+    const raw = localizeText(prefs.uiLang, se.el, se.en || se.el);
+    if (forPaper === 't') return typewriterQuotes(raw);
+    if (forPaper === 'n') return hyphenateGreek(raw, prefs.uiLang);
+    return raw;
+  };
 
-        <header className="story-header">
-          <span className={`story-kicker ${story.lang}`}>
-            {story.level} · #{String(story.n).padStart(2, '0')} · {formLabel}
-          </span>
-          <h1 className={story.lang === 'zh' ? 'cjk' : ''}>{story.title}</h1>
-          {story.title_py && <div className="story-py-title">{story.title_py}</div>}
-          <div className="story-trans-title">{transTitle}</div>
-          <div style={{ marginTop: 8, fontSize: '0.84rem', color: 'var(--ink-faint)' }}>{metaLine}</div>
-        </header>
+  const firstSentStartsWithLetter = Boolean(
+    story.sentences[0] &&
+      /^\p{L}/u.test(localizeText(prefs.uiLang, story.sentences[0].el, story.sentences[0].en || story.sentences[0].el))
+  );
 
-        <figure className="story-plate">
+  const imgUrl = storyImageUrl(levelId, story.n);
+  const byline = `${formLabel}. ${bookTitle}, ${t.chapterWord}\u00a0${story.n}. ${metaLine}`;
+
+  const renderSheet = () => {
+    if (activePaper === 't') {
+      return (
+        <article className="sheet typed" data-show={prefs.showMode}>
+          <figure>
+            <img
+              className="art"
+              src={imgUrl}
+              alt={transTitle}
+              width={1024}
+              height={585}
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = levelCoverUrl(levelId);
+              }}
+            />
+          </figure>
+          <p className="orig" lang={langAttr}>
+            {story.title}
+          </p>
+          <h2>{transTitle}</h2>
+          <p className="by">{byline}</p>
+          <div className="lines">
+            {story.sentences.map((se) => {
+              const isAct = activeSentenceNum === se.n;
+              return (
+                <div key={se.n} className={`sent-row${isAct ? ' playing' : ''}`}>
+                  <span className="o s" lang={langAttr} data-s={se.n}>
+                    <button
+                      type="button"
+                      className="sent-play"
+                      aria-label={`${t.playSentence} ${se.n}`}
+                      title={t.playSentence}
+                      onClick={() => playSentenceByNum(se.n, false)}
+                    >
+                      <Headphones size={12} />
+                    </button>
+                    <span className="in">{renderTokens(se)}</span>
+                  </span>
+                  <span className="t s" data-s={se.n}>
+                    <span className="in">{renderTranslatedText(se, 't')}</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </article>
+      );
+    }
+
+    if (activePaper === 'n') {
+      return (
+        <article className="sheet news" data-show={prefs.showMode}>
+          <h2 className="news-h xl">{transTitle}</h2>
+          <p className="orig" lang={langAttr}>
+            {story.title}
+          </p>
+          <p className="by">{byline}</p>
+          <figure>
+            <img
+              className="art"
+              src={imgUrl}
+              alt={transTitle}
+              width={1024}
+              height={585}
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = levelCoverUrl(levelId);
+              }}
+            />
+          </figure>
+          <div className="cols t">
+            {story.sentences.map((se) => {
+              const isAct = activeSentenceNum === se.n;
+              return (
+                <p key={se.n} className={`t s${isAct ? ' playing' : ''}`} data-s={se.n}>
+                  <span className="in">{renderTranslatedText(se, 'n')}</span>
+                </p>
+              );
+            })}
+          </div>
+          <p className="fold">{t.belowFold}</p>
+          <div className="cols o" lang={langAttr}>
+            {story.sentences.map((se) => {
+              const isAct = activeSentenceNum === se.n;
+              return (
+                <p key={se.n} className={`o s${isAct ? ' playing' : ''}`} data-s={se.n}>
+                  <span className="in">
+                    <button
+                      type="button"
+                      className="sent-play"
+                      aria-label={`${t.playSentence} ${se.n}`}
+                      onClick={() => playSentenceByNum(se.n, false)}
+                    >
+                      <Headphones size={12} />
+                    </button>
+                    {renderTokens(se)}
+                  </span>
+                </p>
+              );
+            })}
+          </div>
+        </article>
+      );
+    }
+
+    // Book spread (.book)
+    const pLeft = story.n * 4 + 2;
+    return (
+      <article
+        className="sheet book"
+        style={{ ['--cloth' as any]: LEVEL_CLOTH[levelId] || '#8c2f18' }}
+        data-show={prefs.showMode}
+      >
+        <p className="head">
+          <span>{bookTitle}</span>
+          <span>{formLabel}</span>
+        </p>
+        <figure className="plate">
           <img
-            src={storyImageUrl(levelId, story.n)}
+            className="art"
+            src={imgUrl}
             alt={transTitle}
-            width={560}
-            height={320}
+            width={1024}
+            height={585}
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).src = levelCoverUrl(levelId);
             }}
           />
         </figure>
+        <div className="pairs">
+          <div>
+            <p className="th o orig" lang={langAttr}>
+              {story.title}
+            </p>
+            <h2 className="th t">{transTitle}</h2>
+          </div>
+          {story.sentences.map((se, i) => {
+            const isAct = activeSentenceNum === se.n;
+            const firstCls = i === 0 && firstSentStartsWithLetter ? ' first' : '';
+            return (
+              <div key={se.n}>
+                <p className={`o s${firstCls}${isAct ? ' playing' : ''}`} lang={langAttr} data-s={se.n}>
+                  <span className="in">
+                    <button
+                      type="button"
+                      className="sent-play"
+                      aria-label={`${t.playSentence} ${se.n}`}
+                      onClick={() => playSentenceByNum(se.n, false)}
+                    >
+                      <Headphones size={12} />
+                    </button>
+                    {renderTokens(se)}
+                  </span>
+                </p>
+                <p className={`t s${firstCls}${isAct ? ' playing' : ''}`} data-s={se.n}>
+                  <span className="in">{renderTranslatedText(se, 'b')}</span>
+                </p>
+              </div>
+            );
+          })}
+        </div>
+        <p className="foot">
+          <span>{pLeft}</span>
+          <span>{pLeft + 1}</span>
+        </p>
+      </article>
+    );
+  };
 
-        {/* Hidden HTML5 Narration Element */}
+  return (
+    <main className="reading">
+      <div className="wrap">
+        <div className="crumbs">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', alignItems: 'center' }}>
+            <Link to={`/level/${levelId}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}>
+              <ArrowLeft size={15} /> {bookTitle} ({code})
+            </Link>
+            <span style={{ color: 'var(--soft)' }}>/</span>
+            <span style={{ fontFamily: 'var(--type)', fontSize: 14 }}>
+              {t.chapterWord} {story.n}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className={`mini-btn${isRead ? ' active' : ''}`}
+            onClick={() => toggleStoryRead(story.id)}
+          >
+            <Check size={14} /> {isRead ? t.markedRead : t.markRead}
+          </button>
+        </div>
+
+        {/* Hidden HTML5 Narration Audio */}
         <audio
           ref={audioRef}
           src={storyAudioUrl(levelId, story.n)}
@@ -293,75 +552,82 @@ export const StoryPage: React.FC = () => {
           }}
         />
 
-        {/* Sticky Studio Audio & ElevenLabs Soundscape Player */}
-        <section className="studio-player" aria-label="Audio & Soundscape Player">
-          <div className="player-main">
+        {/* Sticky Editorial Audio Bar with native <select> speed dropdown */}
+        <section className="audio-strip" aria-label={localizeText(prefs.uiLang, 'Αναπαραγωγή ήχου', 'Audio player')}>
+          <div className="audio-main">
             <button
               type="button"
-              className={`play-btn ${story.lang}`}
+              className="audio-play-btn"
               onClick={togglePlay}
               aria-label={isPlaying ? 'Pause' : 'Play'}
             >
-              {isPlaying ? <Pause size={21} /> : <Play size={21} style={{ marginLeft: 2 }} />}
+              {isPlaying ? <Pause size={18} /> : <Play size={18} style={{ marginLeft: 2 }} />}
             </button>
 
-            <div className="scrubber-col">
-              <div className="scrubber-row">
-                <input
-                  type="range"
-                  min={0}
-                  max={duration || story.duration || 1}
-                  step={0.05}
-                  value={currentTime}
-                  onChange={(e) => handleSeek(Number(e.target.value))}
-                  aria-label="Playback position"
-                />
-                <span className="time-code">
-                  {formatTime(currentTime)} / {formatTime(duration || story.duration)}
-                </span>
-              </div>
+            <div className="audio-scrubber">
+              <input
+                type="range"
+                min={0}
+                max={duration || story.duration || 1}
+                step={0.05}
+                value={currentTime}
+                onChange={(e) => handleSeek(Number(e.target.value))}
+                aria-label={localizeText(prefs.uiLang, 'Θέση αναπαραγωγής', 'Playback position')}
+              />
+              <span className="audio-time">
+                {formatTime(currentTime)} / {formatTime(duration || story.duration)}
+              </span>
+            </div>
 
-              <div className="player-subrow">
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="chip-btn"
-                    onClick={() => handleSeek(Math.max(0, currentTime - 5))}
-                    title="-5s"
-                  >
-                    <RotateCcw size={13} /> -5s
-                  </button>
-                  <button type="button" className="chip-btn" onClick={cycleSpeed}>
-                    {prefs.playbackRate}x
-                  </button>
-                  <button
-                    type="button"
-                    className={`chip-btn ${prefs.soundscape.enabled ? 'active' : ''}`}
-                    onClick={() => updateSoundscape({ enabled: !prefs.soundscape.enabled })}
-                    title={sceneSummary}
-                  >
-                    {prefs.soundscape.enabled ? <Sparkles size={13} /> : <VolumeX size={13} />}
-                    <span>{prefs.soundscape.enabled ? sceneSummary : t.soundscapeOff}</span>
-                  </button>
-                </div>
+            <div className="audio-controls">
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={() => handleSeek(Math.max(0, currentTime - 5))}
+                aria-label="-5s"
+                title="-5s"
+              >
+                <RotateCcw size={13} /> -5s
+              </button>
 
-                <button
-                  type="button"
-                  className="chip-btn"
-                  onClick={() => setMixerOpen((o) => !o)}
-                  aria-expanded={mixerOpen}
-                >
-                  <Sliders size={13} />
-                  <span>Mixer</span>
-                  {mixerOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                </button>
-              </div>
+              <select
+                className="speed-select"
+                aria-label={t.speed}
+                value={String(prefs.playbackRate)}
+                onChange={(e) => updatePrefs({ playbackRate: Number(e.target.value) })}
+              >
+                {SPEED_OPTIONS.map((sp) => (
+                  <option key={sp} value={String(sp)}>
+                    {sp}x
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                className={`mini-btn${prefs.soundscape.enabled ? ' active' : ''}`}
+                onClick={() => updateSoundscape({ enabled: !prefs.soundscape.enabled })}
+                title={sceneSummary}
+              >
+                {prefs.soundscape.enabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                <span>{prefs.soundscape.enabled ? t.soundscapeOn : t.soundscapeOff}</span>
+              </button>
+
+              <button
+                type="button"
+                className={`mini-btn${mixerOpen ? ' active' : ''}`}
+                aria-expanded={mixerOpen}
+                onClick={() => setMixerOpen((o) => !o)}
+              >
+                <Sliders size={14} />
+                <span className="hide-xs">{t.mixer}</span>
+              </button>
             </div>
           </div>
 
           {mixerOpen && (
-            <div className="mixer-drawer">
-              <div className="mixer-channel">
+            <div className="mixer-panel">
+              <div className="mixer-ch">
                 <label htmlFor="mix-amb">
                   <span>{t.ambience}</span>
                   <span>{Math.round(prefs.soundscape.ambVol * 100)}%</span>
@@ -376,7 +642,7 @@ export const StoryPage: React.FC = () => {
                   onChange={(e) => updateSoundscape({ ambVol: Number(e.target.value), enabled: true })}
                 />
               </div>
-              <div className="mixer-channel">
+              <div className="mixer-ch">
                 <label htmlFor="mix-mus">
                   <span>{t.music}</span>
                   <span>{Math.round(prefs.soundscape.musVol * 100)}%</span>
@@ -391,7 +657,7 @@ export const StoryPage: React.FC = () => {
                   onChange={(e) => updateSoundscape({ musVol: Number(e.target.value), enabled: true })}
                 />
               </div>
-              <div className="mixer-channel">
+              <div className="mixer-ch">
                 <label htmlFor="mix-sfx">
                   <span>
                     {t.sfx} ({cue?.sfx?.length || 0})
@@ -412,387 +678,292 @@ export const StoryPage: React.FC = () => {
           )}
         </section>
 
-        {/* Study Section Tabs */}
-        <div className="study-tabs" role="tablist">
-          <button
-            type="button"
-            className={`study-tab ${activeTab === 'story' ? 'active' : ''}`}
-            onClick={() => setActiveTab('story')}
-          >
-            <BookOpen size={15} /> {t.tabStory}
-          </button>
-          <button
-            type="button"
-            className={`study-tab ${activeTab === 'vocab' ? 'active' : ''}`}
-            onClick={() => setActiveTab('vocab')}
-          >
-            <Bookmark size={15} /> {t.tabVocab} ({story.vocab?.length || 0})
-          </button>
-          <button
-            type="button"
-            className={`study-tab ${activeTab === 'grammar' ? 'active' : ''}`}
-            onClick={() => setActiveTab('grammar')}
-          >
-            <Sparkles size={15} /> {t.tabGrammar} ({story.grammar?.length || 0})
-          </button>
-          <button
-            type="button"
-            className={`study-tab ${activeTab === 'questions' ? 'active' : ''}`}
-            onClick={() => setActiveTab('questions')}
-          >
-            <HelpCircle size={15} /> {t.tabQuestions}
-          </button>
-          {story.exercise && (
+        {/* Paper, Display Mode & Pinyin switches */}
+        <div className="toolbar" style={{ marginTop: 0, marginBottom: 18 }}>
+          <div className="switch" role="group" aria-label={localizeText(prefs.uiLang, 'Χαρτί', 'Paper')}>
+            {(['t', 'n', 'b'] as const).map((pk) => (
+              <button
+                key={pk}
+                type="button"
+                aria-pressed={activePaper === pk}
+                onClick={() => setPaperOverride(pk)}
+              >
+                {paperLabel(pk, prefs.uiLang)}
+              </button>
+            ))}
+          </div>
+
+          <div className="switch" role="group" aria-label={localizeText(prefs.uiLang, 'Εμφάνιση', 'Display')}>
             <button
               type="button"
-              className={`study-tab ${activeTab === 'exercise' ? 'active' : ''}`}
-              onClick={() => setActiveTab('exercise')}
+              aria-pressed={prefs.showMode === 't'}
+              onClick={() => updatePrefs({ showMode: 't' })}
             >
-              <CheckCircle2 size={15} /> {t.tabExercise}
+              {t.showTrans}
             </button>
+            <button
+              type="button"
+              aria-pressed={prefs.showMode === 'b'}
+              onClick={() => updatePrefs({ showMode: 'b' })}
+            >
+              {t.showBoth}
+            </button>
+            <button
+              type="button"
+              aria-pressed={prefs.showMode === 'o'}
+              onClick={() => updatePrefs({ showMode: 'o' })}
+            >
+              {t.showOrig}
+            </button>
+          </div>
+
+          {isZh && (
+            <div className="switch" role="group" aria-label={t.pinyin}>
+              <button
+                type="button"
+                aria-pressed={prefs.pinyinMode === 'all'}
+                onClick={() => updatePrefs({ pinyinMode: 'all' })}
+              >
+                {t.pinyin}: {t.pinyinAll}
+              </button>
+              <button
+                type="button"
+                aria-pressed={prefs.pinyinMode === 'off'}
+                onClick={() => updatePrefs({ pinyinMode: 'off' })}
+              >
+                {t.pinyinOff}
+              </button>
+            </div>
           )}
         </div>
+      </div>
 
-        {/* TAB 1: Interactive Synchronized Story Text */}
-        {activeTab === 'story' && (
-          <>
-            <div className="reader-toolbar">
-              <div className="seg-group">
-                <span className="seg-label">{t.translation}:</span>
-                {(['off', 'hover', 'below'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={`chip-btn ${prefs.transMode === mode ? 'active' : ''}`}
-                    onClick={() => updatePrefs({ transMode: mode })}
-                  >
-                    {mode === 'off' ? t.transOff : mode === 'hover' ? t.transHover : t.transBelow}
-                  </button>
-                ))}
-              </div>
+      {/* Door crack & chosen reading paper */}
+      <div className="crack" />
+      <div className="under">
+        <div className="wrap paperwrap">{renderSheet()}</div>
+      </div>
 
-              {story.lang === 'zh' && (
-                <div className="seg-group">
-                  <span className="seg-label">{t.pinyin}:</span>
-                  {(['all', 'tap', 'off'] as const).map((pm) => (
-                    <button
-                      key={pm}
-                      type="button"
-                      className={`chip-btn ${prefs.pinyinMode === pm ? 'active' : ''}`}
-                      onClick={() => updatePrefs({ pinyinMode: pm })}
-                    >
-                      {pm === 'all' ? t.pinyinAll : pm === 'tap' ? t.pinyinTap : t.pinyinOff}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+      {/* Study sections below the paper */}
+      <div className="wrap">
+        <section className="study-panel">
+          <div className="switch" role="tablist" style={{ flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              role="tab"
+              aria-pressed={activeTab === 'story'}
+              aria-selected={activeTab === 'story'}
+              onClick={() => setActiveTab('story')}
+            >
+              {t.tabStory}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-pressed={activeTab === 'vocab'}
+              aria-selected={activeTab === 'vocab'}
+              onClick={() => setActiveTab('vocab')}
+            >
+              {t.tabVocab} ({story.vocab?.length || 0})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-pressed={activeTab === 'grammar'}
+              aria-selected={activeTab === 'grammar'}
+              onClick={() => setActiveTab('grammar')}
+            >
+              {t.tabGrammar} ({story.grammar?.length || 0})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-pressed={activeTab === 'questions'}
+              aria-selected={activeTab === 'questions'}
+              onClick={() => setActiveTab('questions')}
+            >
+              {t.tabQuestions}
+            </button>
+            {story.exercise && (
+              <button
+                type="button"
+                role="tab"
+                aria-pressed={activeTab === 'exercise'}
+                aria-selected={activeTab === 'exercise'}
+                onClick={() => setActiveTab('exercise')}
+              >
+                {t.tabExercise}
+              </button>
+            )}
+          </div>
 
-            <article className="story-paper">
-              {story.sentences.map((se) => {
-                const isSentActive = activeSentenceNum === se.n;
-                const sentTrans = prefs.uiLang === 'en' && se.en ? se.en : se.el;
-                const showTrans =
-                  prefs.transMode === 'below' ||
-                  (prefs.transMode === 'hover' && revealedTrans[se.n]);
-
-                return (
-                  <div
-                    key={se.n}
-                    className={`sentence-block ${isSentActive ? 'active-sent' : ''}`}
-                  >
-                    <div className="sentence-top">
+          {activeTab === 'vocab' && (
+            <div className="study-box">
+              <div className="vocab-grid">
+                {(story.vocab || []).map((v, idx) => {
+                  const key = `${story.lang}:${v.w}`;
+                  const saved = isWordSaved(key);
+                  return (
+                    <div key={idx} className="vocab-row">
+                      <div>
+                        <div>
+                          <strong
+                            className={isZh ? 'zh' : 'es'}
+                            lang={langAttr}
+                            style={{ fontSize: isZh ? 21 : 17, fontFamily: isZh ? 'var(--kai)' : 'var(--book)' }}
+                          >
+                            {v.w}
+                          </strong>{' '}
+                          {v.py && (
+                            <span style={{ fontFamily: 'var(--type)', fontSize: 13.5, color: 'var(--soft)' }}>
+                              {v.py}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 14.5 }}>
+                          {localizeText(prefs.uiLang, v.el, v.en || v.el)}
+                        </div>
+                      </div>
                       <button
                         type="button"
-                        className="sent-play-mini"
-                        onClick={() => playSentenceByNum(se.n, false)}
-                        aria-label={`${t.playSentence} ${se.n}`}
-                        title={t.playSentence}
+                        className={`mini-btn${saved ? ' active' : ''}`}
+                        aria-label={saved ? t.savedWord : t.saveWord}
+                        onClick={() =>
+                          toggleSaveWord({
+                            key,
+                            word: v.w,
+                            lang: story.lang,
+                            py: v.py,
+                            el: v.el,
+                            en: v.en || v.el,
+                            storyId: story.id,
+                          })
+                        }
                       >
-                        <Headphones size={13} />
+                        {saved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
                       </button>
-
-                      <div className={`tokens-line ${story.lang === 'zh' ? 'cjk' : ''}`}>
-                        {(se.tokens || []).map((tk, ti) => {
-                          const hasGloss = Boolean(tk.gloss || tk.gloss_en || tk.py);
-                          const isKaraoke =
-                            isPlaying &&
-                            typeof tk.s === 'number' &&
-                            typeof tk.e === 'number' &&
-                            currentTime >= tk.s - 0.03 &&
-                            currentTime <= tk.e + 0.06;
-                          const isSelected = selectedToken?.token === tk;
-                          const showPy =
-                            story.lang === 'zh' &&
-                            tk.py &&
-                            (prefs.pinyinMode === 'all' || (prefs.pinyinMode === 'tap' && isSelected));
-
-                          if (!hasGloss) {
-                            return (
-                              <span key={ti} className="tok-punct">
-                                {tk.t}
-                                {story.lang === 'es' ? ' ' : ''}
-                              </span>
-                            );
-                          }
-
-                          return (
-                            <React.Fragment key={ti}>
-                              <button
-                                type="button"
-                                className={`tok clickable ${isKaraoke ? 'karaoke' : ''} ${
-                                  isSelected ? 'selected' : ''
-                                }`}
-                                onClick={() =>
-                                  setSelectedToken((cur) =>
-                                    cur?.token === tk ? null : { token: tk, sentence: se }
-                                  )
-                                }
-                              >
-                                {showPy && <span className="tok-py">{tk.py}</span>}
-                                <span>{tk.t}</span>
-                              </button>
-                              {story.lang === 'es' ? ' ' : ''}
-                            </React.Fragment>
-                          );
-                        })}
-
-                        {prefs.transMode === 'hover' && (
-                          <button
-                            type="button"
-                            className="sent-trans-toggle"
-                            onClick={() =>
-                              setRevealedTrans((p) => ({ ...p, [se.n]: !p[se.n] }))
-                            }
-                            aria-label={t.translation}
-                          >
-                            {revealedTrans[se.n] ? '▾' : '···'}
-                          </button>
-                        )}
-                      </div>
                     </div>
-
-                    {showTrans && <p className="sent-trans">{sentTrans}</p>}
-                  </div>
-                );
-              })}
-            </article>
-          </>
-        )}
-
-        {/* TAB 2: Vocabulary */}
-        {activeTab === 'vocab' && (
-          <div className="study-card">
-            <div className="vocab-grid">
-              {(story.vocab || []).map((v, idx) => {
-                const key = `${story.lang}:${v.w}`;
-                const saved = isWordSaved(key);
-                return (
-                  <div key={idx} className="vocab-item">
-                    <div>
-                      <div className="word-head">
-                        <strong className={story.lang === 'zh' ? 'cjk' : ''}>{v.w}</strong>
-                        {v.py && <span className="word-py">{v.py}</span>}
-                      </div>
-                      <div className="word-gloss">
-                        {prefs.uiLang === 'en' ? v.en || v.el : v.el}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className={`icon-btn compact ${saved ? 'active' : ''}`}
-                      aria-label={saved ? t.savedWord : t.saveWord}
-                      onClick={() =>
-                        toggleSaveWord({
-                          key,
-                          word: v.w,
-                          lang: story.lang,
-                          py: v.py,
-                          el: v.el,
-                          en: v.en || v.el,
-                          storyId: story.id,
-                        })
-                      }
-                    >
-                      {saved ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
-                    </button>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* TAB 3: Grammar */}
-        {activeTab === 'grammar' && (
-          <div className="study-card">
-            <div className="grammar-list">
+          {activeTab === 'grammar' && (
+            <div className="study-box">
               {(story.grammar || []).map((g, idx) => (
-                <div key={idx} className="grammar-item">
-                  <div className="grammar-pattern">
-                    {prefs.uiLang === 'en' && g.p_en ? g.p_en : g.p}
+                <div key={idx} className="grammar-row">
+                  <div className="grammar-pat">
+                    {localizeText(prefs.uiLang, g.p, g.p_en || g.p)}
                   </div>
-                  <p>{prefs.uiLang === 'en' && g.en ? g.en : g.el}</p>
+                  <p>{localizeText(prefs.uiLang, g.el, g.en || g.el)}</p>
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* TAB 4: Comprehension Questions & Open Prompt */}
-        {activeTab === 'questions' && (
-          <div className="study-card">
-            <div className="qa-list">
+          {activeTab === 'questions' && (
+            <div className="study-box">
               {(story.questions || []).map((q, idx) => (
-                <div key={idx} className="qa-item">
-                  <div className={story.lang === 'zh' ? 'cjk' : ''} style={{ fontWeight: 700, fontSize: '1.08rem' }}>
+                <div key={idx} className="qa-row">
+                  <div
+                    className={isZh ? 'zh' : 'es'}
+                    lang={langAttr}
+                    style={{ fontWeight: 600, fontSize: isZh ? 19 : 17.5 }}
+                  >
                     {q.q}
                   </div>
-                  {q.q_py && <div className="word-py">{q.q_py}</div>}
-                  <div style={{ color: 'var(--ink-soft)', marginTop: 4 }}>
-                    {prefs.uiLang === 'en' && q.q_en ? q.q_en : q.q_el}
+                  {q.q_py && (
+                    <div style={{ fontFamily: 'var(--type)', fontSize: 13.5, color: 'var(--soft)' }}>
+                      {q.q_py}
+                    </div>
+                  )}
+                  <div style={{ color: 'var(--soft)', marginTop: 4 }}>
+                    {localizeText(prefs.uiLang, q.q_el, q.q_en || q.q_el)}
                   </div>
                   <div style={{ marginTop: 10 }}>
                     <button
                       type="button"
-                      className="chip-btn"
+                      className="mini-btn"
                       onClick={() => setRevealedAnswers((p) => ({ ...p, [idx]: !p[idx] }))}
                     >
                       {revealedAnswers[idx] ? t.hideAnswer : t.showAnswer}
                     </button>
                     {revealedAnswers[idx] && (
                       <div style={{ marginTop: 8, color: 'var(--ok)', fontWeight: 600 }}>
-                        <span className={story.lang === 'zh' ? 'cjk' : ''}>{q.a}</span>
-                        {q.a_py && <span className="word-py" style={{ marginLeft: 8 }}>{q.a_py}</span>}
+                        <span lang={langAttr}>{q.a}</span>
+                        {q.a_py && (
+                          <span style={{ fontFamily: 'var(--type)', marginLeft: 8, fontWeight: 400 }}>
+                            {q.a_py}
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>
                 </div>
               ))}
-
               {openPrompt && (
-                <div className="qa-item" style={{ background: 'var(--saffron-wash)', borderColor: 'var(--saffron)' }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
-                    {t.openPromptTitle}
-                  </div>
+                <div className="qa-row" style={{ borderTop: '1.5px solid var(--ink)', marginTop: 8, paddingTop: 14 }}>
+                  <div style={{ font: '700 14px/1.2 var(--head)', marginBottom: 4 }}>{t.openPromptTitle}</div>
                   <p>{openPrompt}</p>
                 </div>
               )}
             </div>
+          )}
+
+          {activeTab === 'exercise' && (
+            <ExerciseEngine
+              key={story.id}
+              story={story}
+              uiLang={prefs.uiLang}
+              onPlaySentence={playSentenceByNum}
+              onComplete={() => markExerciseComplete(story.id)}
+            />
+          )}
+        </section>
+
+        {/* Neighbouring chapter rows */}
+        <nav className="neighbours" aria-label={t.neighbourChapters}>
+          <div>
+            {prevStory && (
+              <Link to={`/story/${levelId}/${prevStory.n}`} className="row">
+                <u
+                  className={`tile sh-${levelId} art`}
+                  style={spriteCellStyle(levelId, prevStory.n, level.stories.length)}
+                />
+                <span>
+                  <b>{localizeText(prefs.uiLang, prevStory.title_el, prevStory.title_en || prevStory.title_el)}</b>
+                  <span className="orig" lang={langAttr}>
+                    {prevStory.title}
+                  </span>
+                  <small>
+                    {code}, {t.chapterWord} {prevStory.n}
+                  </small>
+                </span>
+              </Link>
+            )}
           </div>
-        )}
-
-        {/* TAB 5: Interactive Exercise */}
-        {activeTab === 'exercise' && (
-          <ExerciseEngine
-            key={story.id}
-            story={story}
-            uiLang={prefs.uiLang}
-            onPlaySentence={playSentenceByNum}
-            onComplete={() => markExerciseComplete(story.id)}
-          />
-        )}
-
-        {/* Previous / Next Chapter Navigation */}
-        <nav className="chapter-footer" aria-label="Chapter navigation">
-          {prevStory ? (
-            <Link to={`/story/${levelId}/${prevStory.n}`} className="btn-secondary">
-              <ArrowLeft size={16} /> #{String(prevStory.n).padStart(2, '0')} {prevStory.title}
-            </Link>
-          ) : (
-            <span />
-          )}
-          {nextStory && (
-            <Link to={`/story/${levelId}/${nextStory.n}`} className="btn-primary">
-              #{String(nextStory.n).padStart(2, '0')} {nextStory.title} <ArrowRight size={16} />
-            </Link>
-          )}
+          <div>
+            {nextStory && (
+              <Link to={`/story/${levelId}/${nextStory.n}`} className="row">
+                <u
+                  className={`tile sh-${levelId} art`}
+                  style={spriteCellStyle(levelId, nextStory.n, level.stories.length)}
+                />
+                <span>
+                  <b>{localizeText(prefs.uiLang, nextStory.title_el, nextStory.title_en || nextStory.title_el)}</b>
+                  <span className="orig" lang={langAttr}>
+                    {nextStory.title}
+                  </span>
+                  <small>
+                    {code}, {t.chapterWord} {nextStory.n}
+                  </small>
+                </span>
+              </Link>
+            )}
+          </div>
         </nav>
       </div>
-
-      {/* Floating Word Inspection Card */}
-      {selectedToken && (
-        <div className="word-drawer" role="region" aria-label="Word definition">
-          <div className="word-drawer-top">
-            <div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-                <span className={`word-drawer-term ${story.lang === 'zh' ? 'cjk' : ''}`}>
-                  {selectedToken.token.t}
-                </span>
-                {selectedToken.token.py && (
-                  <span style={{ color: 'var(--zh-accent)', fontWeight: 600 }}>
-                    {selectedToken.token.py}
-                  </span>
-                )}
-                {selectedToken.token.lemma &&
-                  selectedToken.token.lemma.toLowerCase() !==
-                    selectedToken.token.t.replace(/[.,!?;:¡¿«»]/g, '').toLowerCase() && (
-                    <span className="word-py">→ {selectedToken.token.lemma}</span>
-                  )}
-              </div>
-              <div style={{ marginTop: 4, fontSize: '1.02rem', fontWeight: 600 }}>
-                {prefs.uiLang === 'en'
-                  ? selectedToken.token.gloss_en || selectedToken.token.gloss
-                  : selectedToken.token.gloss}
-              </div>
-              {prefs.uiLang === 'en' && selectedToken.token.gloss && selectedToken.token.gloss_en && (
-                <div style={{ fontSize: '0.82rem', color: 'var(--ink-faint)', marginTop: 2 }}>
-                  ΕΛ: {selectedToken.token.gloss}
-                </div>
-              )}
-              {prefs.uiLang === 'el' && selectedToken.token.gloss_en && (
-                <div style={{ fontSize: '0.82rem', color: 'var(--ink-faint)', marginTop: 2 }}>
-                  EN: {selectedToken.token.gloss_en}
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              className="icon-btn compact"
-              onClick={() => setSelectedToken(null)}
-              aria-label={t.close}
-            >
-              <X size={16} />
-            </button>
-          </div>
-
-          <div className="word-drawer-actions">
-            <button
-              type="button"
-              className="chip-btn"
-              onClick={() => playSentenceByNum(selectedToken.sentence.n, false)}
-            >
-              <Volume2 size={14} /> {t.playSentence}
-            </button>
-            {(() => {
-              const cleanW = selectedToken.token.lemma || selectedToken.token.t.replace(/[.,!?;:¡¿«»]/g, '');
-              const key = `${story.lang}:${cleanW}`;
-              const saved = isWordSaved(key);
-              return (
-                <button
-                  type="button"
-                  className={`chip-btn ${saved ? 'active' : ''}`}
-                  onClick={() =>
-                    toggleSaveWord({
-                      key,
-                      word: cleanW,
-                      lang: story.lang,
-                      py: selectedToken.token.py,
-                      lemma: selectedToken.token.lemma,
-                      el: selectedToken.token.gloss || '',
-                      en: selectedToken.token.gloss_en || selectedToken.token.gloss || '',
-                      storyId: story.id,
-                    })
-                  }
-                >
-                  {saved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
-                  <span>{saved ? t.savedWord : t.saveWord}</span>
-                </button>
-              );
-            })()}
-          </div>
-        </div>
-      )}
     </main>
   );
 };

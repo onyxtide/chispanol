@@ -180,10 +180,10 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
   const result = checked ? evaluate() : null;
 
   return (
-    <div className="study-card">
-      <div className="ex-header">
-        <h3>{title}</h3>
-        <p>{instr}</p>
+    <div className="study-box">
+      <div style={{ marginBottom: 14, borderBottom: '1px solid var(--hair)', paddingBottom: 10 }}>
+        <h3 style={{ font: '800 22px/1.15 var(--head)' }}>{title}</h3>
+        <p style={{ marginTop: 4, color: 'var(--soft)', fontSize: 15 }}>{instr}</p>
       </div>
 
       {/* 1. TYPE (Fill in the blank) */}
@@ -202,7 +202,7 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
               />
               {(checked || showSolution) && !isOk && (
                 <div style={{ marginTop: 6, fontSize: '0.88rem', color: 'var(--ok)', fontWeight: 600 }}>
-                  → {q[1]}
+                  {q[1]}
                 </div>
               )}
             </div>
@@ -233,7 +233,7 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
                 </div>
                 {(checked || showSolution) && !isOk && (
                   <div style={{ marginTop: 6, fontSize: '0.88rem', color: 'var(--ok)', fontWeight: 600 }}>
-                    ✓ {q[1][q[2]]}
+                    {q[1][q[2]]}
                   </div>
                 )}
               </div>
@@ -250,7 +250,7 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
               <div key={idx} className={`ex-item ${checked ? (isOk ? 'correct' : 'wrong') : ''}`}>
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="plain"
                   onClick={() => onPlaySentence(q[0], true)}
                 >
                   <Volume2 size={16} /> {t.listenClip} #{idx + 1}
@@ -269,7 +269,7 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
                 </div>
                 {(checked || showSolution) && !isOk && (
                   <div style={{ marginTop: 6, fontSize: '0.88rem', color: 'var(--ok)', fontWeight: 600 }}>
-                    ✓ {q[1][q[2]]}
+                    {q[1][q[2]]}
                   </div>
                 )}
               </div>
@@ -293,15 +293,15 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
                     checked
                       ? { borderColor: isOk ? 'var(--ok)' : 'var(--err)' }
                       : pairedRight !== undefined
-                      ? { background: 'var(--saffron-wash)', borderColor: 'var(--saffron)' }
+                      ? { background: 'var(--mark)', borderColor: 'var(--sound)' }
                       : undefined
                   }
                   onClick={() => setMatchLeft(idx)}
                 >
                   <span className={story.lang === 'zh' ? 'cjk' : ''}>{pair[0]}</span>
                   {pairedRight !== undefined && (
-                    <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--ink-soft)' }}>
-                      → {((uiLang === 'en' && ex.p_en ? ex.p_en : ex.p) || [])[pairedRight]?.[1]}
+                    <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--soft)' }}>
+                      {((uiLang === 'en' && ex.p_en ? ex.p_en : ex.p) || [])[pairedRight]?.[1]}
                     </span>
                   )}
                 </button>
@@ -349,7 +349,7 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
                 <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
                   <button
                     type="button"
-                    className="chip-btn"
+                    className="mini-btn"
                     disabled={idx === 0}
                     onClick={() => {
                       const next = [...orderList];
@@ -361,7 +361,7 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
                   </button>
                   <button
                     type="button"
-                    className="chip-btn"
+                    className="mini-btn"
                     disabled={idx === orderList.length - 1}
                     onClick={() => {
                       const next = [...orderList];
@@ -394,7 +394,7 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
             <div key={idx} className={`ex-item ${checked ? (isOk ? 'correct' : 'wrong') : ''}`}>
               <button
                 type="button"
-                className="btn-secondary"
+                className="plain"
                 onClick={() => onPlaySentence(sentNum, true)}
               >
                 <Volume2 size={16} /> {t.listenClip} #{idx + 1}
@@ -408,7 +408,7 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
               />
               {(checked || showSolution) && !isOk && (
                 <div style={{ marginTop: 6, fontSize: '0.9rem', color: 'var(--ok)', fontWeight: 600 }}>
-                  → {expected}
+                  {expected}
                 </div>
               )}
             </div>
@@ -450,15 +450,15 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
 
             return (
               <div key={idx} className={`ex-item ${checked ? (isOk ? 'correct' : 'wrong') : ''}`}>
-                <div style={{ fontSize: '0.92rem', color: 'var(--ink-soft)' }}>{q[1]}</div>
+                <div style={{ fontSize: '0.92rem', color: 'var(--soft)' }}>{q[1]}</div>
                 <div
                   style={{
                     minHeight: 42,
                     marginTop: 8,
                     padding: '8px 12px',
-                    borderRadius: 10,
-                    background: 'var(--surface)',
-                    border: '1.5px dashed var(--rule-strong)',
+                    borderRadius: 2,
+                    background: 'var(--news)',
+                    border: '1.5px dashed var(--ink)',
                     display: 'flex',
                     flexWrap: 'wrap',
                     gap: 6,
@@ -500,7 +500,7 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
                 </div>
                 {(checked || showSolution) && !isOk && (
                   <div style={{ marginTop: 6, fontSize: '0.9rem', color: 'var(--ok)', fontWeight: 600 }}>
-                    → {q[0]}
+                    {q[0]}
                   </div>
                 )}
               </div>
@@ -530,7 +530,7 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
               </div>
               {(checked || showSolution) && (
                 <div style={{ marginTop: 8, fontSize: '0.88rem', color: 'var(--ok)', fontWeight: 600 }}>
-                  {q[1]} → <strong>{q[2]}</strong>
+                  {q[1]} {'\u2192'} <strong>{q[2]}</strong>
                 </div>
               )}
             </div>
@@ -538,19 +538,19 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
         })}
 
       <div className="ex-actions">
-        <button type="button" className="btn-primary" onClick={handleCheck}>
+        <button type="button" className="plain solid" onClick={handleCheck}>
           <CheckCircle2 size={16} /> {t.checkAnswers}
         </button>
-        <button type="button" className="btn-secondary" onClick={() => setShowSolution((s) => !s)}>
+        <button type="button" className="plain" onClick={() => setShowSolution((s) => !s)}>
           {t.showSolution}
         </button>
-        <button type="button" className="btn-secondary" onClick={resetAll}>
+        <button type="button" className="plain" onClick={resetAll}>
           <RotateCcw size={15} /> {t.tryAgain}
         </button>
         {result && (
           <span style={{ fontWeight: 700, color: result.right === result.total ? 'var(--ok)' : 'var(--ink)' }}>
             {t.scoreLabel}: {result.right}/{result.total}
-            {result.right === result.total ? ` — ${t.exerciseComplete}` : ''}
+            {result.right === result.total ? `: ${t.exerciseComplete}` : ''}
           </span>
         )}
       </div>

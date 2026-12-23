@@ -9,7 +9,11 @@ export function storyAudioUrl(levelId: string, storyNum: number): string {
 
 export function storyImageUrl(levelId: string, storyNum: number): string {
   const nn = String(storyNum).padStart(2, '0');
-  return `${MEDIA_BASE_URL}/img/${levelId}/${nn}.webp`;
+  return `${MEDIA_BASE_URL}/img/${levelId}/${nn}.webp?v=2`;
+}
+
+export function dictShardUrl(file: string): string {
+  return `${MEDIA_BASE_URL}/dict/${file}`;
 }
 
 export function soundscapeUrl(fileRelPath: string): string {

@@ -1,11 +1,11 @@
 {
-  "name": "Chispañol — Spanish & Chinese Graded Stories",
+  "name": "Chispañol",
   "short_name": "Chispañol",
-  "description": "726 illustrated Spanish (A1–C2) & Chinese (HSK 1–9) stories with synced audio, live soundscapes, and interactive exercises.",
+  "description": "726 illustrated Spanish (A1 to C2) and Chinese (HSK 1 to 9) stories with synchronized audio, Greek and English translations, and rich word cards.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#faf6ee",
-  "theme_color": "#164e55",
+  "background_color": "#e3e4dc",
+  "theme_color": "#0f5f69",
   "icons": [
     {
       "src": "/favicon.svg",

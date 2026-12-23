@@ -3,11 +3,12 @@ import type { User } from 'firebase/auth';
 import type {
   BilingualWordEntry,
   CatalogLevel,
+  DictMeta,
   PinyinMode,
   SavedWord,
+  ShowMode,
   SoundscapeManifest,
   ThemeChoice,
-  TranslationMode,
   UiLang,
   UserProgress,
 } from '../types';
@@ -20,15 +21,16 @@ import {
   subscribeAuth,
   subscribeUserProgress,
 } from '../firebase/client';
+import { getDictMeta, loadMetaAndFront, subscribeDict } from '../data/dictStore';
 
 const STORAGE_PROGRESS = 'chispanol_progress_v1';
-const STORAGE_PREFS = 'chispanol_prefs_v1';
+const STORAGE_PREFS = 'chispanol_prefs_v2';
 
-interface UserPrefs {
+export interface UserPrefs {
   uiLang: UiLang;
   theme: ThemeChoice;
   textSize: 'sm' | 'md' | 'lg';
-  transMode: TranslationMode;
+  showMode: ShowMode;
   pinyinMode: PinyinMode;
   playbackRate: number;
   soundscape: SoundscapeSettings;
@@ -38,7 +40,7 @@ const DEFAULT_PREFS: UserPrefs = {
   uiLang: 'el',
   theme: 'system',
   textSize: 'md',
-  transMode: 'hover',
+  showMode: 'b',
   pinyinMode: 'all',
   playbackRate: 1.0,
   soundscape: {
@@ -67,6 +69,8 @@ interface AppContextValue {
   toggleSaveWord: (word: Omit<SavedWord, 'savedAt'>) => void;
   isWordSaved: (key: string) => boolean;
   catalog: CatalogLevel[];
+  dictMeta: DictMeta | null;
+  dictVersion: number;
   soundscapes: SoundscapeManifest | null;
   words: BilingualWordEntry[] | null;
   loadWords: () => Promise<BilingualWordEntry[]>;
@@ -81,6 +85,7 @@ interface AppContextValue {
   setSettingsOpen: (v: boolean) => void;
   savedWordsOpen: boolean;
   setSavedWordsOpen: (v: boolean) => void;
+  isNight: boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -95,15 +100,37 @@ function loadLocal<T>(key: string, fallback: T): T {
   }
 }
 
-function applyColorSchemeMeta(theme: ThemeChoice) {
+function getSystemDark(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function applyThemeAndLang(theme: ThemeChoice, uiLang: UiLang): boolean {
+  const html = document.documentElement;
+  html.lang = uiLang;
+  const isDark = theme === 'dark' || (theme === 'system' && getSystemDark());
+  html.classList.toggle('night', isDark);
+
   const meta = document.querySelector('meta[name="color-scheme"]');
-  if (meta) {
-    meta.setAttribute('content', theme === 'system' ? 'light dark' : theme);
+  if (theme === 'system') {
+    html.removeAttribute('data-theme');
+    if (meta) meta.setAttribute('content', 'light dark');
+    try {
+      localStorage.removeItem('chis-theme');
+      localStorage.removeItem('color-scheme');
+    } catch {}
+  } else {
+    html.setAttribute('data-theme', theme);
+    if (meta) meta.setAttribute('content', theme);
+    try {
+      localStorage.setItem('chis-theme', theme);
+      localStorage.setItem('color-scheme', theme);
+    } catch {}
   }
   try {
-    if (theme === 'system') localStorage.removeItem('color-scheme');
-    else localStorage.setItem('color-scheme', theme);
+    localStorage.setItem('chis-lang', uiLang);
   } catch {}
+  return isDark;
 }
 
 function mergeProgress(local: UserProgress, cloud: UserProgress): UserProgress {
@@ -129,13 +156,32 @@ function mergeProgress(local: UserProgress, cloud: UserProgress): UserProgress {
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [prefs, setPrefs] = useState<UserPrefs>(() => {
     const p = loadLocal<UserPrefs>(STORAGE_PREFS, DEFAULT_PREFS);
-    return { ...DEFAULT_PREFS, ...p, soundscape: { ...DEFAULT_PREFS.soundscape, ...(p.soundscape || {}) } };
+    let initialLang = p.uiLang;
+    let initialTheme = p.theme;
+    try {
+      const legacyLang = localStorage.getItem('chis-lang');
+      if (legacyLang === 'el' || legacyLang === 'en') initialLang = legacyLang;
+      const legacyTheme = localStorage.getItem('chis-theme');
+      if (legacyTheme === 'light' || legacyTheme === 'dark') initialTheme = legacyTheme;
+    } catch {}
+    return {
+      ...DEFAULT_PREFS,
+      ...p,
+      uiLang: initialLang,
+      theme: initialTheme,
+      soundscape: { ...DEFAULT_PREFS.soundscape, ...(p.soundscape || {}) },
+    };
   });
 
+  const [isNight, setIsNight] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.documentElement.classList.contains('night') : false
+  );
   const [progress, setProgress] = useState<UserProgress>(() =>
     loadLocal<UserProgress>(STORAGE_PROGRESS, EMPTY_PROGRESS)
   );
   const [catalog, setCatalog] = useState<CatalogLevel[]>([]);
+  const [dictMeta, setDictMeta] = useState<DictMeta | null>(getDictMeta());
+  const [dictVersion, setDictVersion] = useState(0);
   const [soundscapes, setSoundscapes] = useState<SoundscapeManifest | null>(null);
   const [words, setWords] = useState<BilingualWordEntry[] | null>(null);
   const wordsPromiseRef = useRef<Promise<BilingualWordEntry[]> | null>(null);
@@ -148,21 +194,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const firebaseReady = isFirebaseConfigured();
 
-  // Sync HTML lang, text size, color-scheme meta, and SoundscapeEngine settings
+  // Sync HTML lang, textSize, night/light theme, and soundscape settings
   useEffect(() => {
-    document.documentElement.lang = prefs.uiLang;
+    const dark = applyThemeAndLang(prefs.theme, prefs.uiLang);
+    setIsNight(dark);
     document.documentElement.dataset.textSize = prefs.textSize;
-    applyColorSchemeMeta(prefs.theme);
     soundscapeEngine.setSettings(prefs.soundscape);
     try {
       localStorage.setItem(STORAGE_PREFS, JSON.stringify(prefs));
     } catch {}
   }, [prefs]);
 
-  // Listen for cross-tab color-scheme updates (Modern Web Guidance)
+  // Listen to OS color-scheme changes when on system mode
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => {
+      if (prefs.theme === 'system') {
+        document.documentElement.classList.toggle('night', e.matches);
+        setIsNight(e.matches);
+      }
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [prefs.theme]);
+
+  // Listen for cross-tab theme updates
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === 'color-scheme') {
+      if (e.key === 'chis-theme' || e.key === 'color-scheme') {
         const val = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'system';
         setPrefs((prev) => (prev.theme === val ? prev : { ...prev, theme: val }));
       }
@@ -171,7 +230,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // Global keyboard shortcut Cmd/Ctrl+K or '/' for dictionary search
+  // Global keyboard shortcut Cmd/Ctrl+K for dictionary search
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -183,7 +242,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Load catalog and soundscapes manifest on boot
+  // Subscribe to dict store updates
+  useEffect(() => {
+    const unsub = subscribeDict(() => {
+      setDictMeta(getDictMeta());
+      setDictVersion((v) => v + 1);
+    });
+    loadMetaAndFront();
+    return unsub;
+  }, []);
+
+  // Load catalog and soundscapes manifest
   useEffect(() => {
     fetch('/data/catalog.json')
       .then((r) => (r.ok ? r.json() : { levels: [] }))
@@ -211,11 +280,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (cloud) {
             setProgress((local) => {
               const merged = mergeProgress(local, cloud);
-              try { localStorage.setItem(STORAGE_PROGRESS, JSON.stringify(merged)); } catch {}
+              try {
+                localStorage.setItem(STORAGE_PROGRESS, JSON.stringify(merged));
+              } catch {}
               return merged;
             });
           } else {
-            // Seed cloud from local on first login
             setProgress((local) => {
               if (local.readStories.length || local.savedWords.length || local.completedExercises.length) {
                 saveUserProgressCloud(u.uid, local);
@@ -353,6 +423,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleSaveWord,
         isWordSaved,
         catalog,
+        dictMeta,
+        dictVersion,
         soundscapes,
         words,
         loadWords,
@@ -367,6 +439,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSettingsOpen,
         savedWordsOpen,
         setSavedWordsOpen,
+        isNight,
       }}
     >
       {children}
