@@ -125,7 +125,8 @@ export const HomePage: React.FC = () => {
 
   // Load bilingual word search dictionary once user types a query in #all
   useEffect(() => {
-    if (searchQ.trim().length >= 2 && !words) {
+    const qt = searchQ.trim();
+    if ((qt.length >= 2 || /[\u3400-\u9fff]/.test(qt)) && !words) {
       loadWords();
     }
   }, [searchQ, words, loadWords]);
@@ -305,7 +306,8 @@ export const HomePage: React.FC = () => {
   }, [allRows, paperFilter, tongueFilter, searchQ]);
 
   const wordHits = useMemo(() => {
-    if (!words || searchQ.trim().length < 2) return [];
+    const qt = searchQ.trim();
+    if (!words || (qt.length < 2 && !/[\u3400-\u9fff]/.test(qt))) return [];
     return searchBilingualWords(words, searchQ).slice(0, 8);
   }, [words, searchQ]);
 
@@ -1056,6 +1058,7 @@ export const HomePage: React.FC = () => {
           </div>
         )}
 
+        {filteredAll.length > 0 && (
         <div className="rows">
           {filteredAll.slice(0, maxRows).map((x) => {
             const count = index726?.[x.b]?.length || 1;
@@ -1075,8 +1078,9 @@ export const HomePage: React.FC = () => {
             );
           })}
         </div>
+        )}
 
-        {filteredAll.length === 0 && index726 && (
+        {filteredAll.length === 0 && wordHits.length === 0 && index726 && (
           <p style={{ marginTop: 18, color: 'var(--soft)' }}>{t.searchNoResults}</p>
         )}
 
