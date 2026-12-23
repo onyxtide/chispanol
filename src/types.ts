@@ -24,7 +24,8 @@ export interface CatalogData {
 export interface UnitItem {
   t: string;
   t_en?: string;
-  s: [number, number];
+  s?: string;
+  s_en?: string;
 }
 
 export interface Token {

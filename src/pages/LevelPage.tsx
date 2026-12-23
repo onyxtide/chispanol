@@ -70,14 +70,25 @@ export const LevelPage: React.FC = () => {
     );
   }
 
+  const TENSE_LABELS: Record<string, { el: string; en: string }> = {
+    M: { el: 'Προστακτική (Imperativo)', en: 'Imperative (Imperativo)' },
+    P: { el: 'Αόριστος (Indefinido)', en: 'Preterite (Indefinido)' },
+    I: { el: 'Παρατατικός (Imperfecto)', en: 'Imperfect (Imperfecto)' },
+    F: { el: 'Μέλλοντας (Futuro)', en: 'Future (Futuro)' },
+    C: { el: 'Δυνητική (Condicional)', en: 'Conditional (Condicional)' },
+    S: { el: 'Υποτακτική (Subjuntivo)', en: 'Subjunctive (Subjuntivo)' },
+  };
+
   const title = prefs.uiLang === 'en' && level.title_en ? level.title_en : level.title;
   const intro = prefs.uiLang === 'en' && level.intro_en ? level.intro_en : level.intro;
-  const tenses = prefs.uiLang === 'en' && level.tenses_en?.length ? level.tenses_en : level.tenses || [];
+  const tenses = (level.tenses || []).map(
+    (code) => TENSE_LABELS[code]?.[prefs.uiLang] || code
+  );
 
   const units =
     level.units && level.units.length > 0
       ? level.units
-      : [{ t: t.chapter, t_en: t.chapter, s: [1, level.stories.length] as [number, number] }];
+      : [{ t: t.chapter, t_en: t.chapter, s: '', s_en: '' }];
 
   return (
     <main style={{ paddingBottom: 70 }}>
@@ -136,22 +147,35 @@ export const LevelPage: React.FC = () => {
 
       <div className="wrap">
         {units.map((u, uIdx) => {
-          const unitStories = level.stories.filter((st) => st.n >= u.s[0] && st.n <= u.s[1]);
+          const unitStories =
+            level.units && level.units.length > 0
+              ? level.stories.filter((st) => st.unit === uIdx + 1)
+              : level.stories;
           if (unitStories.length === 0) return null;
           const unitHeading = prefs.uiLang === 'en' && u.t_en ? u.t_en : u.t;
+          const unitSub = prefs.uiLang === 'en' && u.s_en ? u.s_en : u.s;
+          const firstN = unitStories[0].n;
+          const lastN = unitStories[unitStories.length - 1].n;
           return (
             <section key={uIdx} className="unit-section">
               <h2 className="unit-title">
-                <span>{unitHeading}</span>
+                <span>
+                  {prefs.uiLang === 'en' ? `Unit ${uIdx + 1}` : `Ενότητα ${uIdx + 1}`} · {unitHeading}
+                </span>
                 <span style={{ fontSize: '0.84rem', color: 'var(--ink-faint)', fontFamily: 'var(--font-sans)' }}>
-                  {u.s[0]}–{u.s[1]}
+                  #{firstN}–{lastN}
                 </span>
               </h2>
+              {unitSub && (
+                <p style={{ margin: '-8px 0 16px', color: 'var(--ink-soft)', fontSize: '0.94rem' }}>
+                  {unitSub}
+                </p>
+              )}
               <div className="chapters-grid">
                 {unitStories.map((st) => {
                   const isRead = progress.readStories.includes(st.id);
                   const isExDone = progress.completedExercises.includes(st.id);
-                  const durSec = Math.round(st.duration || 0);
+                  const durSec = Math.floor(st.duration || 0);
                   const durText = `${Math.floor(durSec / 60)}:${String(durSec % 60).padStart(2, '0')}`;
                   const subtitle = prefs.uiLang === 'en' && st.title_en ? st.title_en : st.title_el;
                   const formLabel = prefs.uiLang === 'en' && st.form_en ? st.form_en : st.form;

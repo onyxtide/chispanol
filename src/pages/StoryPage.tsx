@@ -740,6 +740,11 @@ export const StoryPage: React.FC = () => {
                   ΕΛ: {selectedToken.token.gloss}
                 </div>
               )}
+              {prefs.uiLang === 'el' && selectedToken.token.gloss_en && (
+                <div style={{ fontSize: '0.82rem', color: 'var(--ink-faint)', marginTop: 2 }}>
+                  EN: {selectedToken.token.gloss_en}
+                </div>
+              )}
             </div>
             <button
               type="button"
