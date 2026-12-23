@@ -1,7 +1,7 @@
-const CACHE_SHELL = 'chispanol-shell-v1';
-const CACHE_OFFLINE = 'chispanol-offline-v1';
+const CACHE_SHELL = 'chispanol-shell-v2';
+const CACHE_OFFLINE = 'chispanol-offline-v2';
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
@@ -23,10 +23,26 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Serve explicitly offline-downloaded media/data from CACHE_OFFLINE first
+  // Network-first for JSON data so content updates appear immediately while keeping offline fallback
+  if (url.pathname.startsWith('/data/')) {
+    event.respondWith(
+      caches.open(CACHE_OFFLINE).then(async (cache) => {
+        try {
+          const net = await fetch(req);
+          if (net.ok) cache.put(req, net.clone());
+          return net;
+        } catch {
+          const hit = await cache.match(req);
+          return hit || new Response('Offline', { status: 503 });
+        }
+      })
+    );
+    return;
+  }
+
+  // Cache-first for immutable binary assets (MP3s, WebPs, covers, fonts)
   if (
     url.hostname === 'media.chispanol.com' ||
-    url.pathname.startsWith('/data/') ||
     url.pathname.startsWith('/covers/') ||
     url.pathname.startsWith('/fonts/')
   ) {
@@ -36,11 +52,11 @@ self.addEventListener('fetch', (event) => {
         if (hit) return hit;
         try {
           const net = await fetch(req);
-          if (net.ok && (url.pathname.startsWith('/data/') || url.pathname.startsWith('/covers/') || url.pathname.startsWith('/fonts/'))) {
+          if (net.ok && (url.pathname.startsWith('/covers/') || url.pathname.startsWith('/fonts/'))) {
             cache.put(req, net.clone());
           }
           return net;
-        } catch (err) {
+        } catch {
           return new Response('Offline', { status: 503 });
         }
       })
