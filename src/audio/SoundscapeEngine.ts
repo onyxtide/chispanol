@@ -25,6 +25,7 @@ export class SoundscapeEngine {
   private sfxGain: GainNode | null = null;
 
   private activeCue: StorySoundscape | null = null;
+  private preparedStoryId: string | null = null;
   private manifest: SoundscapeManifest | null = null;
   private firedSfxIndices = new Set<number>();
   private isPlaying = false;
@@ -39,6 +40,9 @@ export class SoundscapeEngine {
 
   setManifest(m: SoundscapeManifest | null) {
     this.manifest = m;
+    if (m && this.preparedStoryId && !this.activeCue) {
+      this.activeCue = m.stories?.[this.preparedStoryId] ?? null;
+    }
   }
 
   setSettings(next: SoundscapeSettings) {
@@ -107,6 +111,7 @@ export class SoundscapeEngine {
 
   async prepareStory(storyId: string) {
     this.stopAll();
+    this.preparedStoryId = storyId;
     this.firedSfxIndices.clear();
     this.activeCue = this.manifest?.stories?.[storyId] ?? null;
     if (!this.activeCue || !this.settings.enabled) return;

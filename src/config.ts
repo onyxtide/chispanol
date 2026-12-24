@@ -2,6 +2,12 @@ export const MEDIA_BASE_URL =
   (import.meta.env.VITE_MEDIA_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
   'https://media.chispanol.com';
 
+export const DATA_VERSION = 'v=5';
+
+export function localDataUrl(path: string): string {
+  return `${path}${path.includes('?') ? '&' : '?'}${DATA_VERSION}`;
+}
+
 export function storyAudioUrl(levelId: string, storyNum: number): string {
   const nn = String(storyNum).padStart(2, '0');
   return `${MEDIA_BASE_URL}/audio/${levelId}/${nn}.mp3`;
@@ -13,8 +19,7 @@ export function storyImageUrl(levelId: string, storyNum: number): string {
 }
 
 export function dictShardUrl(file: string): string {
-  const suffix = file.startsWith('chars-zh-') ? '?v=2' : '';
-  return `${MEDIA_BASE_URL}/dict/${file}${suffix}`;
+  return `${MEDIA_BASE_URL}/dict/${file}?v=3`;
 }
 
 export function soundscapeUrl(fileRelPath: string): string {

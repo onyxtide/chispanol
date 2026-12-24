@@ -15,7 +15,7 @@ function normAnswer(s: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[.,!?;:¡¿«»"'“”‘’。，！？、：；\s]+/g, '')
+    .replace(/[.,!?;:¡¿«»"'“”‘’。，！？、：；/\s]+/g, '')
     .trim();
 }
 
@@ -67,10 +67,11 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
     const qs = uiLang === 'en' && ex.q_en ? ex.q_en : ex.q || [];
     return qs.map((item: [string, string], qIdx: number) => {
       const sentence = item[0];
-      const parts =
-        story.lang === 'zh'
-          ? sentence.replace(/\s+/g, '').split('')
-          : sentence.split(/\s+/).filter(Boolean);
+      const parts = sentence.includes('/')
+        ? sentence.split('/').map((s) => s.trim()).filter(Boolean)
+        : story.lang === 'zh'
+        ? sentence.replace(/\s+/g, '').split('')
+        : sentence.split(/\s+/).filter(Boolean);
       return shuffleDeterministic(
         parts.map((w, i) => ({ i, w })),
         `${story.id}-b-${qIdx}`
@@ -500,7 +501,7 @@ export const ExerciseEngine: React.FC<ExerciseEngineProps> = ({
                 </div>
                 {(checked || showSolution) && !isOk && (
                   <div style={{ marginTop: 6, fontSize: '0.9rem', color: 'var(--ok)', fontWeight: 600 }}>
-                    {q[0]}
+                    {q[0].includes('/') ? q[0].replace(/\//g, story.lang === 'zh' ? '' : ' ') : q[0]}
                   </div>
                 )}
               </div>

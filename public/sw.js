@@ -1,5 +1,5 @@
-const CACHE_SHELL = 'chispanol-shell-v4';
-const CACHE_OFFLINE = 'chispanol-offline-v4';
+const CACHE_SHELL = 'chispanol-shell-v5';
+const CACHE_OFFLINE = 'chispanol-offline-v5';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -23,12 +23,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Network-first for JSON data so content updates appear immediately while keeping offline fallback
+  // Network-first (bypassing stale HTTP disk cache) for JSON data while keeping offline fallback
   if (url.pathname.startsWith('/data/')) {
     event.respondWith(
       caches.open(CACHE_OFFLINE).then(async (cache) => {
         try {
-          const net = await fetch(req);
+          const net = await fetch(req, { cache: 'no-cache' });
           if (net.ok) cache.put(req, net.clone());
           return net;
         } catch {
@@ -55,7 +55,6 @@ self.addEventListener('fetch', (event) => {
         try {
           const net = await fetch(req);
           if (net.ok) {
-            // Avoid caching huge dict shards unnecessarily unless explicitly downloaded
             if (!url.pathname.startsWith('/dict/')) {
               cache.put(req, net.clone());
             }

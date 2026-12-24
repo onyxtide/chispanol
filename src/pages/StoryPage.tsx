@@ -16,7 +16,7 @@ import {
 import { useApp } from '../state/AppContext';
 import { useWordCard } from '../state/WordCardContext';
 import { getDict } from '../i18n';
-import { levelCoverUrl, storyAudioUrl, storyImageUrl } from '../config';
+import { levelCoverUrl, localDataUrl, storyAudioUrl, storyImageUrl } from '../config';
 import { loadLanguageDict } from '../data/dictStore';
 import { soundscapeEngine } from '../audio/SoundscapeEngine';
 import { ExerciseEngine } from '../components/ExerciseEngine';
@@ -87,7 +87,7 @@ export const StoryPage: React.FC = () => {
 
   useEffect(() => {
     setLevel(null);
-    fetch(`/data/levels/${levelId}.json`)
+    fetch(localDataUrl(`/data/levels/${levelId}.json`), { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: LevelData | null) => setLevel(d))
       .catch(() => setLevel(null));
@@ -97,6 +97,12 @@ export const StoryPage: React.FC = () => {
     () => level?.stories.find((s) => s.n === num),
     [level, num]
   );
+
+  useEffect(() => {
+    if (!story) return;
+    const chTitle = localizeText(prefs.uiLang, story.title_el, story.title_en || story.title_el);
+    document.title = `${story.title} · ${chTitle} · Chispañol`;
+  }, [story, prefs.uiLang]);
 
   // Lazy-load full R2 dictionary shards for this story's language
   useEffect(() => {
@@ -329,13 +335,28 @@ export const StoryPage: React.FC = () => {
     return raw;
   };
 
-  const firstSentStartsWithLetter = Boolean(
+  const firstOrigStartsWithLetter = Boolean(
+    story.sentences[0] && /^\p{L}/u.test(story.sentences[0].text || '')
+  );
+  const firstTransStartsWithLetter = Boolean(
     story.sentences[0] &&
       /^\p{L}/u.test(localizeText(prefs.uiLang, story.sentences[0].el, story.sentences[0].en || story.sentences[0].el))
   );
 
   const imgUrl = storyImageUrl(levelId, story.n);
   const byline = `${formLabel}. ${bookTitle}, ${t.chapterWord}\u00a0${story.n}. ${metaLine}`;
+
+  const renderSentPlayAfter = (sentNum: number) => (
+    <button
+      type="button"
+      className="sent-play after"
+      aria-label={`${t.playSentence} ${sentNum}`}
+      title={t.playSentence}
+      onClick={() => playSentenceByNum(sentNum, false)}
+    >
+      <Headphones size={12} />
+    </button>
+  );
 
   const renderSheet = () => {
     if (activePaper === 't') {
@@ -376,6 +397,17 @@ export const StoryPage: React.FC = () => {
                     <span className="in">{renderTokens(se)}</span>
                   </span>
                   <span className="t s" data-s={se.n}>
+                    {prefs.showMode === 't' && (
+                      <button
+                        type="button"
+                        className="sent-play"
+                        aria-label={`${t.playSentence} ${se.n}`}
+                        title={t.playSentence}
+                        onClick={() => playSentenceByNum(se.n, false)}
+                      >
+                        <Headphones size={12} />
+                      </button>
+                    )}
                     <span className="in">{renderTranslatedText(se, 't')}</span>
                   </span>
                 </div>
@@ -406,33 +438,25 @@ export const StoryPage: React.FC = () => {
               }}
             />
           </figure>
+          <div className="cols o" lang={langAttr}>
+            {story.sentences.map((se) => {
+              const isAct = activeSentenceNum === se.n;
+              return (
+                <p key={se.n} className={`o s${isAct ? ' playing' : ''}`} data-s={se.n}>
+                  <span className="in">{renderTokens(se)}</span>
+                  {renderSentPlayAfter(se.n)}
+                </p>
+              );
+            })}
+          </div>
+          <p className="fold">{t.belowFold}</p>
           <div className="cols t">
             {story.sentences.map((se) => {
               const isAct = activeSentenceNum === se.n;
               return (
                 <p key={se.n} className={`t s${isAct ? ' playing' : ''}`} data-s={se.n}>
                   <span className="in">{renderTranslatedText(se, 'n')}</span>
-                </p>
-              );
-            })}
-          </div>
-          <p className="fold">{t.belowFold}</p>
-          <div className="cols o" lang={langAttr}>
-            {story.sentences.map((se) => {
-              const isAct = activeSentenceNum === se.n;
-              return (
-                <p key={se.n} className={`o s${isAct ? ' playing' : ''}`} data-s={se.n}>
-                  <span className="in">
-                    <button
-                      type="button"
-                      className="sent-play"
-                      aria-label={`${t.playSentence} ${se.n}`}
-                      onClick={() => playSentenceByNum(se.n, false)}
-                    >
-                      <Headphones size={12} />
-                    </button>
-                    {renderTokens(se)}
-                  </span>
+                  {prefs.showMode === 't' && renderSentPlayAfter(se.n)}
                 </p>
               );
             })}
@@ -474,24 +498,17 @@ export const StoryPage: React.FC = () => {
           </div>
           {story.sentences.map((se, i) => {
             const isAct = activeSentenceNum === se.n;
-            const firstCls = i === 0 && firstSentStartsWithLetter ? ' first' : '';
+            const origFirstCls = i === 0 && firstOrigStartsWithLetter ? ' first' : '';
+            const transFirstCls = i === 0 && firstTransStartsWithLetter ? ' first' : '';
             return (
               <div key={se.n}>
-                <p className={`o s${firstCls}${isAct ? ' playing' : ''}`} lang={langAttr} data-s={se.n}>
-                  <span className="in">
-                    <button
-                      type="button"
-                      className="sent-play"
-                      aria-label={`${t.playSentence} ${se.n}`}
-                      onClick={() => playSentenceByNum(se.n, false)}
-                    >
-                      <Headphones size={12} />
-                    </button>
-                    {renderTokens(se)}
-                  </span>
+                <p className={`o s${origFirstCls}${isAct ? ' playing' : ''}`} lang={langAttr} data-s={se.n}>
+                  <span className="in">{renderTokens(se)}</span>
+                  {renderSentPlayAfter(se.n)}
                 </p>
-                <p className={`t s${firstCls}${isAct ? ' playing' : ''}`} data-s={se.n}>
+                <p className={`t s${transFirstCls}${isAct ? ' playing' : ''}`} data-s={se.n}>
                   <span className="in">{renderTranslatedText(se, 'b')}</span>
+                  {prefs.showMode === 't' && renderSentPlayAfter(se.n)}
                 </p>
               </div>
             );

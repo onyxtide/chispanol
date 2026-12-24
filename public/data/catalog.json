@@ -150,7 +150,7 @@
           "Αργό τρένο",
           "Slow train",
           "Μια δουλειά στο ραδιόφωνο και μια θέση που μένει άδεια",
-          "A radio job and a vacant position"
+          "A radio job and an empty seat"
         ],
         [
           "Επιβάτες",
@@ -178,7 +178,7 @@
         ],
         [
           "Το τελευταίο δρομολόγιο",
-          "The last route",
+          "The last run",
           "Μια ανακοίνωση, πεντακόσιοι επιβάτες, ένα τέλος που δεν ήταν τέλος",
           "An announcement, five hundred passengers, an ending that wasn’t an ending"
         ]
@@ -252,7 +252,7 @@
       "minutes": 129,
       "cover": "covers/h6.webp",
       "blurb_el": "Κάθε Τρίτη στις τέσσερις κάποιος χάνει ένα άψογο αντικείμενο στο μετρό του Πεκίνου, και δεν χαίρεται όταν του το βρίσκουν.",
-      "blurb_en": "Every Tuesday at four, someone loses a flawless item in the Beijing subway, and they are not happy when it is found for them.",
+      "blurb_en": "An insurance investigator looks for a missing man who left everything in perfect order, and is not happy when he is found.",
       "units": [
         [
           "Ο πρώτος μήνας",
@@ -264,13 +264,13 @@
           "Άνθρωποι και πράγματα",
           "People and things",
           "Δύο έρχου, ένα λαχείο, ένα σκουλαρίκι πριγκίπισσας",
-          "Two visitors, a lottery ticket, a princess earring"
+          "Two erhus, a lottery ticket, a princess’s earring"
         ],
         [
           "Ο κύριος Τρίτη",
           "Mr. Tuesday",
           "Μια έκθεση με διαγράμματα, ένα μετάλλιο, η νύχτα της καταιγίδας",
-          "An exhibition with charts, a medal, the night of the storm"
+          "A report with charts, a medal, the night of the storm"
         ],
         [
           "Στα ίχνη του",
@@ -306,7 +306,7 @@
       "minutes": 129,
       "cover": "covers/h7.webp",
       "blurb_el": "Δεκαεννιά κουτιά φιλμ από το 1987, μια ταινία χωρίς τέλος, και μια ολόκληρη αυλή που αποφασίζει να το γυρίσει.",
-      "blurb_en": "Nineteen film cans from 1987, an endless movie, and an entire courtyard that decides to shoot it.",
+      "blurb_en": "Nineteen film cans from 1987, a movie without an ending, and an entire courtyard that decides to film it.",
       "units": [
         [
           "Δεκαεννιά κουτιά",
@@ -328,9 +328,9 @@
         ],
         [
           "Έντεκα κουτιά φαγητού",
-          "Eleven food containers",
+          "Eleven lunchboxes",
           "Χιονοπόλεμος, έντεκα εκθέσεις, μια εξομολόγηση, ένα μενού τριάντα ημερών",
-          "Snowball fight, eleven reports, a confession, a thirty-day menu"
+          "Snowball fight, eleven essays, a confession, a thirty-day menu"
         ],
         [
           "Το χωριό στο ποτάμι",
@@ -390,13 +390,13 @@
           "Παλιές πέτρες",
           "Old stones",
           "Σαράντα χρόνια καβγά, μια στήλη κάτω από το πάτωμα, η μάχη για τα σχοινόπρασα, πέντε πεταλούδες",
-          "Forty years of fighting, a column under the floor, the battle for chives, five butterflies"
+          "Forty years of bickering, a stele under the floor, the battle over chives, five butterflies"
         ],
         [
           "Η ψηφοφορία",
           "The vote",
           "Μια δημοκρατία για μία μέρα, εφτά σχέδια, ένα σκοινί, τριάντα έξι λόγοι",
-          "A democracy for a day, seven plans, a rope, thirty-six reasons"
+          "Democracy for a day, seven drafts, a rope, thirty-six speeches"
         ],
         [
           "Το δεύτερο βράσιμο",
@@ -415,12 +415,12 @@
       "title_el": "Η εγκυκλοπαίδεια του σοκακιού",
       "title_en": "The alley encyclopedia",
       "intro_el": "46 ιστορίες που συμπληρώνουν το λεξιλόγιο του HSK 9. Ένα σοκάκι δεν χωράει σε τρεις γραμμές και γράφει την εγκυκλοπαίδειά του. Όλα τα λήμματα είναι αληθινά, μόνο ένα είναι ψεύτικο. Πάτα μια λέξη για το pinyin και τη σημασία της, άκουσε κάθε πρόταση όσες φορές θέλεις και κάνε την άσκηση στο τέλος.",
-      "intro_en": "46 stories that complement the HSK 9 vocabulary. An alley doesn't fit in three lines and writes its own encyclopedia. All entries are real, only one is fake. Tap a word for its pinyin and meaning, listen to each sentence as many times as you like, and do the exercise at the end.",
+      "intro_en": "An alley doesn’t fit in three lines and writes its own encyclopedia. All the entries are real; only one is fake.",
       "count": 46,
       "minutes": 157,
       "cover": "covers/h9.webp",
       "blurb_el": "Ένα σοκάκι δεν χωράει σε τρεις γραμμές και γράφει την εγκυκλοπαίδειά του. Όλα τα λήμματα είναι αληθινά, μόνο ένα είναι ψεύτικο.",
-      "blurb_en": "An alley doesn’t fit in three lines and writes its own encyclopedia. All entries are real, only one is fake.",
+      "blurb_en": "An alley doesn’t fit in three lines and writes its own encyclopedia. All the entries are real; only one is fake.",
       "units": [
         [
           "Τρεις γραμμές",
@@ -534,7 +534,7 @@
           "Ο διαγωνισμός",
           "The competition",
           "Μια ομάδα, ένας αντίπαλος με καπέλο, εννέα Γκαρθία",
-          "A team, a rival with a hat, nine Garcias"
+          "A team, a rival with a hat, nine Garcías"
         ],
         [
           "Στον δρόμο",
@@ -594,7 +594,7 @@
           "Η εξαφάνιση",
           "The disappearance",
           "Μια μπόρα, μια μήνυση χωρίς όνομα, ένα τραπέζι με υπόπτους",
-          "A storm, an anonymous lawsuit, a table of suspects"
+          "A storm, an anonymous report, a table of suspects"
         ],
         [
           "Φήμες και ενδείξεις",
@@ -612,7 +612,7 @@
           "Ο δρόμος για τον Βορρά",
           "The road to the North",
           "Ένας ξιφίας στην οροφή, ομίχλη, εμπανάδα, ένα εργαστήρι με μαριονέτες",
-          "A swordfish on the ceiling, fog, empanada, a puppet workshop"
+          "A swordfish on the roof, fog, empanada, a puppet workshop"
         ],
         [
           "Ο φάρος και η Λισαβόνα",
@@ -660,7 +660,7 @@
           "Γνήσιο ή αντίγραφο",
           "Genuine or copy",
           "Μέιλ ενός εμπόρου, έργα που στάζουν, το εγκώμιο μιας μύγας",
-          "A merchant’s emails, dripping projects, the praise of a fly"
+          "A merchant’s emails, dripping paintings, in praise of a fly"
         ],
         [
           "Τα δώδεκα αντίγραφα",
@@ -796,7 +796,7 @@
         ],
         [
           "Πέντε λεπτά",
-          "Five minutes",
+          "Five cents",
           "Μια εφαρμογή που σβήνει, ένα ποτήρι νερό, μια διαθήκη, μια καρέκλα ελεύθερη",
           "A fading app, a glass of water, a will, a vacant chair"
         ]

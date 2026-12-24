@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../state/AppContext';
 import { getDict } from '../i18n';
-import { getWordCard } from '../data/dictStore';
-import { levelCoverUrl, storyImageUrl } from '../config';
+import { getWordCard, loadLanguageDict } from '../data/dictStore';
+import { levelCoverUrl, localDataUrl, storyImageUrl } from '../config';
 import { NameplateSvg } from '../components/NameplateSvg';
 import { searchBilingualWords } from '../components/SearchDialog';
 import {
@@ -17,7 +17,7 @@ import {
   localizeText,
   spriteCellStyle,
 } from '../utils/textHelpers';
-import type { CatalogLevel, FrontStoryData, PaperKind, StoryLang, UiLang } from '../types';
+import type { CatalogLevel, FrontStoryData, LevelData, PaperKind, StoryLang, UiLang } from '../types';
 
 type IndexRow = [string, string, string, string, string, PaperKind, number];
 type Index726 = Record<string, IndexRow[]>;
@@ -101,6 +101,7 @@ export const HomePage: React.FC = () => {
   const lang = prefs.uiLang;
 
   const [frontStories, setFrontStories] = useState<Record<string, FrontStoryData>>({});
+  const [frontLoaded, setFrontLoaded] = useState(false);
   const [index726, setIndex726] = useState<Index726 | null>(null);
   const [selectedBook, setSelectedBook] = useState<string>('h9');
   const [selectedUnit, setSelectedUnit] = useState<number>(0);
@@ -119,15 +120,58 @@ export const HomePage: React.FC = () => {
   const pulledRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch('/data/front-stories.json')
+    document.title = lang === 'el' ? 'Chispañol κάτω από την πόρτα' : 'Chispañol under the door';
+  }, [lang]);
+
+  useEffect(() => {
+    fetch(localDataUrl('/data/front-stories.json'), { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : {}))
-      .then((d: Record<string, FrontStoryData>) => setFrontStories(d))
-      .catch(() => {});
-    fetch('/data/index-726.json')
+      .then((d: Record<string, FrontStoryData>) => {
+        setFrontStories(d);
+        setFrontLoaded(true);
+      })
+      .catch(() => setFrontLoaded(true));
+    fetch(localDataUrl('/data/index-726.json'), { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: Index726 | null) => setIndex726(d))
       .catch(() => {});
   }, []);
+
+  // Defensive fallback: if #inside sampleStory has no lines in front-stories.json, hydrate from level JSON
+  useEffect(() => {
+    if (!frontLoaded) return;
+    const sid = SAMPLE_ID[sampleLang];
+    if (frontStories[sid]?.lines?.length || dictMeta?.front?.[sid]?.lines?.length) return;
+    const [lvl, nStr] = sid.split('-');
+    const targetNum = Number(nStr);
+    loadLanguageDict(sampleLang);
+    fetch(localDataUrl(`/data/levels/${lvl}.json`), { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((lv: LevelData | null) => {
+        const st = lv?.stories.find((s) => s.n === targetNum);
+        if (!st) return;
+        const zh = st.lang === 'zh';
+        const lines: FrontStoryData['lines'] = st.sentences.slice(0, 6).map((se) => {
+          const toks: (string | [string, string, string])[] = [];
+          (se.tokens || []).forEach((tk, idx) => {
+            const lemma = zh ? tk.t : (tk.lemma || tk.t).toLowerCase();
+            const extra = zh ? tk.py || '' : tk.tense || '';
+            if (tk.gloss || tk.gloss_en || tk.py || tk.lemma) {
+              toks.push([tk.t, lemma, extra]);
+            } else {
+              toks.push(tk.t);
+            }
+            if (!zh && idx < (se.tokens?.length || 0) - 1) toks.push(' ');
+          });
+          return ['', toks.length ? toks : [se.text], se.el, se.en || se.el];
+        });
+        setFrontStories((prev) => ({
+          ...prev,
+          [sid]: { tt: [st.title], lines },
+        }));
+      })
+      .catch(() => {});
+  }, [frontLoaded, sampleLang, frontStories, dictMeta]);
 
   // Load bilingual word search dictionary once user types a query in #all (2+ chars or any Hanzi)
   useEffect(() => {
@@ -580,7 +624,7 @@ export const HomePage: React.FC = () => {
                   <b>
                     {peekBook.code}, {t.volumeWord} {(peekTarget?.unitIdx ?? 0) + 1}.{' '}
                     {localizeText(lang, peekUnit[0], peekUnit[1])}
-                  </b>
+                  </b>{' '}
                   <span>{localizeText(lang, peekUnit[2], peekUnit[3])}</span>
                 </>
               ) : (
@@ -588,8 +632,8 @@ export const HomePage: React.FC = () => {
                   <span className="broadcase">
                     {localizeText(
                       lang,
-                      `Δεκαπέντε βιβλία σε ${totalTomes || 89} τόμους. Όσο πιο πολλές ιστορίες έχει ένας τόμος, τόσο πιο χοντρή η ράχη του. Τράβηξε έναν.`,
-                      `Fifteen books in ${totalTomes || 89} volumes. The more stories in a volume, the thicker its spine. Pull one out.`
+                      `${totalTomes || 89} τόμοι σε δεκαπέντε επίπεδα. Όσο πιο πολλές ιστορίες έχει ένας τόμος, τόσο πιο χοντρή η ράχη του. Τράβηξε έναν.`,
+                      `${totalTomes || 89} volumes across fifteen levels. The more stories in a volume, the thicker its spine. Pull one out.`
                     )}
                   </span>
                   <span className="narrowcase">

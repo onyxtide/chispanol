@@ -1,4 +1,4 @@
-import { dictShardUrl } from '../config';
+import { dictShardUrl, localDataUrl } from '../config';
 import type { CharCardEntry, DictMeta, WordCardEntry } from '../types';
 
 export interface LoadedDictState {
@@ -20,6 +20,50 @@ function notify() {
   for (const fn of listeners) fn();
 }
 
+/**
+ * Defensive coordinate normalizer: if any cached CharCardEntry still carries legacy
+ * 256x256 Y-down coordinates (x' = x/4, y' = (900 - y)/4), convert it back to
+ * Make Me a Hanzi 1024x1024 Y-up coordinates so strokes never appear upside-down or miniature.
+ */
+function normalizeCharEntry(entry: CharCardEntry): CharCardEntry {
+  if (!entry?.s?.length) return entry;
+  let maxVal = 0;
+  for (const st of entry.s) {
+    const nums = st[1]?.match(/-?\d+(?:\.\d+)?/g);
+    if (nums) {
+      for (const n of nums) {
+        const v = Math.abs(Number(n));
+        if (v > maxVal) maxVal = v;
+      }
+    }
+  }
+  if (maxVal === 0 || maxVal > 300) return entry;
+
+  const fixedStrokes: [string, string, string][] = entry.s.map(([role, d, med]) => {
+    let idx = 0;
+    const fixedD = d.replace(/-?\d+(?:\.\d+)?/g, (m) => {
+      const val = Number(m);
+      const out = idx % 2 === 0 ? Math.round(val * 4) : Math.round(900 - val * 4);
+      idx++;
+      return String(out);
+    });
+    const fixedMed = (med || '').replace(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g, (_, mx, my) => {
+      return `${Math.round(Number(mx) * 4)} ${Math.round(900 - Number(my) * 4)}`;
+    });
+    return [role, fixedD, fixedMed];
+  });
+  return { ...entry, s: fixedStrokes };
+}
+
+function normalizeCharMap(raw: Record<string, CharCardEntry> | undefined): Record<string, CharCardEntry> {
+  if (!raw) return {};
+  const out: Record<string, CharCardEntry> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    out[k] = normalizeCharEntry(v);
+  }
+  return out;
+}
+
 export function subscribeDict(fn: () => void): () => void {
   listeners.push(fn);
   return () => {
@@ -33,7 +77,6 @@ export function getDictMeta(): DictMeta | null {
 
 export function getWordCard(key: string): WordCardEntry | undefined {
   if (state.words[key]) return state.words[key];
-  // Fallback lookup by lowercased Spanish key or without variant suffix
   const base = key.split('|')[0];
   if (state.words[base]) return state.words[base];
   if (key.startsWith('es:')) {
@@ -56,8 +99,8 @@ export function loadMetaAndFront(): Promise<void> {
   const p = (async () => {
     try {
       const [metaRes, frontRes] = await Promise.all([
-        fetch('/data/dict/meta.json'),
-        fetch('/data/dict/front.json'),
+        fetch(localDataUrl('/data/dict/meta.json')),
+        fetch(localDataUrl('/data/dict/front.json')),
       ]);
       if (metaRes.ok) {
         state.meta = (await metaRes.json()) as DictMeta;
@@ -67,9 +110,8 @@ export function loadMetaAndFront(): Promise<void> {
           words?: Record<string, WordCardEntry>;
           chars?: Record<string, CharCardEntry>;
         };
-        // Curated entries stay authoritative over full-shard duplicates
         state.words = { ...state.words, ...(front.words || {}) };
-        state.chars = { ...state.chars, ...(front.chars || {}) };
+        state.chars = { ...state.chars, ...normalizeCharMap(front.chars) };
       }
       notify();
     } catch {
@@ -89,7 +131,6 @@ export function loadLanguageDict(lang: 'es' | 'zh'): Promise<void> {
       const wRes = await fetch(dictShardUrl(`words-${lang}.json`));
       if (wRes.ok) {
         const map = (await wRes.json()) as Record<string, WordCardEntry>;
-        // Merge curated front entries on top so hand-written notes win
         const curatedBackup: Record<string, WordCardEntry> = {};
         for (const [k, v] of Object.entries(state.words)) {
           if (k.startsWith(`${lang}:`)) curatedBackup[k] = v;
@@ -101,7 +142,7 @@ export function loadLanguageDict(lang: 'es' | 'zh'): Promise<void> {
         const charLoads = [0, 1, 2, 3].map(async (i) => {
           const r = await fetch(dictShardUrl(`chars-zh-${i}.json`));
           if (r.ok) {
-            const shard = (await r.json()) as Record<string, CharCardEntry>;
+            const shard = normalizeCharMap((await r.json()) as Record<string, CharCardEntry>);
             const curChars = { ...state.chars };
             for (const [ck, cv] of Object.entries(shard)) {
               if (!curChars[ck]) curChars[ck] = cv;
@@ -122,10 +163,10 @@ export function loadLanguageDict(lang: 'es' | 'zh'): Promise<void> {
 
 export async function prefetchDictForOffline(lang: 'es' | 'zh'): Promise<void> {
   if (!('caches' in window)) return;
-  const cache = await caches.open('chispanol-offline-v4');
+  const cache = await caches.open('chispanol-offline-v5');
   const urls = [
-    '/data/dict/meta.json',
-    '/data/dict/front.json',
+    localDataUrl('/data/dict/meta.json'),
+    localDataUrl('/data/dict/front.json'),
     dictShardUrl(`words-${lang}.json`),
   ];
   if (lang === 'zh') {

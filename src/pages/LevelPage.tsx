@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Download } from 'lucide-react';
 import { useApp } from '../state/AppContext';
 import { getDict } from '../i18n';
-import { levelCoverUrl, storyAudioUrl, storyImageUrl } from '../config';
+import { levelCoverUrl, localDataUrl, storyAudioUrl, storyImageUrl } from '../config';
 import { prefetchDictForOffline } from '../data/dictStore';
 import {
   LEVEL_CLOTH,
@@ -30,7 +30,7 @@ export const LevelPage: React.FC = () => {
     setError(false);
     setDlState('idle');
     setDlProgress(0);
-    fetch(`/data/levels/${levelId}.json`)
+    fetch(localDataUrl(`/data/levels/${levelId}.json`), { cache: 'no-cache' })
       .then((r) => {
         if (!r.ok) throw new Error('Not found');
         return r.json();
@@ -39,14 +39,21 @@ export const LevelPage: React.FC = () => {
       .catch(() => setError(true));
   }, [levelId]);
 
+  useEffect(() => {
+    if (!level) return;
+    const bookName = localizeText(prefs.uiLang, level.title, level.title_en || level.title);
+    const code = LEVEL_CODES[level.id] || level.id.toUpperCase();
+    document.title = `${bookName} (${code}) · Chispañol`;
+  }, [level, prefs.uiLang]);
+
   const handleDownloadOffline = async () => {
     if (!level || !('caches' in window)) return;
     setDlState('working');
     setDlProgress(0);
     try {
-      const cache = await caches.open('chispanol-offline-v4');
+      const cache = await caches.open('chispanol-offline-v5');
       await Promise.all([
-        cache.add(`/data/levels/${level.id}.json`).catch(() => {}),
+        cache.add(localDataUrl(`/data/levels/${level.id}.json`)).catch(() => {}),
         prefetchDictForOffline(level.lang).catch(() => {}),
       ]);
       const total = level.stories.length;

@@ -22,6 +22,7 @@ import {
   subscribeUserProgress,
 } from '../firebase/client';
 import { getDictMeta, loadMetaAndFront, subscribeDict } from '../data/dictStore';
+import { localDataUrl } from '../config';
 
 const STORAGE_PROGRESS = 'chispanol_progress_v1';
 const STORAGE_PREFS = 'chispanol_prefs_v2';
@@ -254,12 +255,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Load catalog and soundscapes manifest
   useEffect(() => {
-    fetch('/data/catalog.json')
+    fetch(localDataUrl('/data/catalog.json'), { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : { levels: [] }))
       .then((d) => setCatalog(d.levels || []))
       .catch(() => {});
 
-    fetch('/data/soundscapes.json')
+    fetch(localDataUrl('/data/soundscapes.json'), { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : null))
       .then((m: SoundscapeManifest | null) => {
         setSoundscapes(m);
@@ -384,7 +385,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const loadWords = useCallback(() => {
     if (words) return Promise.resolve(words);
     if (!wordsPromiseRef.current) {
-      wordsPromiseRef.current = fetch('/data/words.json')
+      wordsPromiseRef.current = fetch(localDataUrl('/data/words.json'), { cache: 'no-cache' })
         .then((r) => (r.ok ? r.json() : []))
         .then((arr: BilingualWordEntry[]) => {
           setWords(arr);

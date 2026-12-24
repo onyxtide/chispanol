@@ -645,6 +645,10 @@ a {
   color: var(--soft);
   opacity: 0.72;
 }
+.sent-play.after {
+  margin-right: 0;
+  margin-left: 7px;
+}
 .sent-play:hover,
 .playing .sent-play {
   opacity: 1;
@@ -1092,11 +1096,19 @@ html[lang="el"] .spine .ti span {
   padding: 0 clamp(18px, 4.4vw, 66px) 26px;
   text-align: center;
 }
+.book[data-show="t"] .pairs, .book[data-show="o"] .pairs,
 [data-show="t"] .pairs, [data-show="o"] .pairs {
   grid-template-columns: minmax(0, 62ch);
   justify-content: center;
 }
+.book[data-show="t"]::before, .book[data-show="o"]::before,
 [data-show="t"] .book::before, [data-show="o"] .book::before {
+  display: none;
+}
+.book[data-show="t"] .foot, .book[data-show="o"] .foot {
+  justify-content: center;
+}
+.book[data-show="t"] .foot span:last-child, .book[data-show="o"] .foot span:last-child {
   display: none;
 }
 .toolbar {
