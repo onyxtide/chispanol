@@ -60,14 +60,14 @@ export const FolioBar: React.FC = () => {
         </Link>
 
         <nav aria-label="Chispañol">
+          <a href="#shelf" onClick={jumpSection('shelf')}>
+            {t.navBooks}
+          </a>
+          <a href="#inside" onClick={jumpSection('inside')}>
+            {t.navOpenStory}
+          </a>
           <a href="#news" onClick={jumpSection('news')}>
             {t.navNews}
-          </a>
-          <a href="#library" onClick={jumpSection('library')}>
-            {t.navBook}
-          </a>
-          <a href="#shelf" onClick={jumpSection('shelf')}>
-            {t.navShelf}
           </a>
           <a href="#all" onClick={jumpSection('all')}>
             {t.navAll}

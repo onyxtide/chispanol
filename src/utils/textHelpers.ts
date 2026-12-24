@@ -33,8 +33,8 @@ export const LEVEL_CLOTH: Record<string, string> = {
 };
 
 export const LEVEL_HEIGHT: Record<string, number> = {
-  a1: 22, a2: 6, b1: 0, b2: 12, c1: 0, c2: 16,
-  h1: 34, h2: 26, h3: 12, h4: 20, h5: 4, h6: 12, h7: 0, h8: 9, h9: 2,
+  a1: 26, a2: 8, b1: 0, b2: 14, c1: 4, c2: 20,
+  h1: 30, h2: 22, h3: 10, h4: 18, h5: 4, h6: 14, h7: 0, h8: 9, h9: 2,
 };
 
 const START_CLUSTERS = new Set(

@@ -9,11 +9,12 @@ export function storyAudioUrl(levelId: string, storyNum: number): string {
 
 export function storyImageUrl(levelId: string, storyNum: number): string {
   const nn = String(storyNum).padStart(2, '0');
-  return `${MEDIA_BASE_URL}/img/${levelId}/${nn}.webp?v=2`;
+  return `${MEDIA_BASE_URL}/img/${levelId}/${nn}.webp?v=3`;
 }
 
 export function dictShardUrl(file: string): string {
-  return `${MEDIA_BASE_URL}/dict/${file}`;
+  const suffix = file.startsWith('chars-zh-') ? '?v=2' : '';
+  return `${MEDIA_BASE_URL}/dict/${file}${suffix}`;
 }
 
 export function soundscapeUrl(fileRelPath: string): string {
@@ -21,5 +22,5 @@ export function soundscapeUrl(fileRelPath: string): string {
 }
 
 export function levelCoverUrl(levelId: string): string {
-  return `/covers/${levelId}.webp`;
+  return `/covers/${levelId}.webp?v=2`;
 }

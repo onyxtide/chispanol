@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bookmark, BookmarkCheck, Volume2 } from 'lucide-react';
+import HanziWriter from 'hanzi-writer';
 import { useApp } from '../state/AppContext';
 import { getCharCard, getWordCard } from '../data/dictStore';
 import { getDict } from '../i18n';
@@ -23,8 +24,10 @@ export interface ActiveWordRequest {
 interface WordIndexCardProps {
   request: ActiveWordRequest | null;
   onClose: () => void;
+  onPin: () => void;
   onHoverEnter: () => void;
   onHoverLeave: () => void;
+  onWritingChange: (writing: boolean) => void;
 }
 
 function escapeRegExp(str: string): string {
@@ -71,24 +74,77 @@ function renderExampleHighlight(sentence: string, isZh: boolean, needle: string)
   return nodes.length > 0 ? nodes : sentence;
 }
 
+function parseMedians(s: string): number[][] {
+  const pairs = s.match(/-?\d+ -?\d+/g) || [];
+  return pairs.map((p) => p.split(' ').map(Number));
+}
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export const WordIndexCard: React.FC<WordIndexCardProps> = ({
   request,
   onClose,
+  onPin,
   onHoverEnter,
   onHoverLeave,
+  onWritingChange,
 }) => {
-  const { prefs, dictMeta, dictVersion, toggleSaveWord, isWordSaved } = useApp();
+  const { prefs, dictMeta, dictVersion, toggleSaveWord, isWordSaved, isNight } = useApp();
   const t = getDict(prefs.uiLang);
+  const lang = prefs.uiLang;
+
   const cardRef = useRef<HTMLDivElement>(null);
+  const inkRef = useRef<HTMLDivElement>(null);
+  const writerRef = useRef<HanziWriter | null>(null);
+  const turnRef = useRef<number>(0);
+
   const [animKey, setAnimKey] = useState(0);
   const [posStyle, setPosStyle] = useState<React.CSSProperties>({});
+  const [writeChar, setWriteChar] = useState<string | null>(null);
+  const [wrStatus, setWrStatus] = useState('');
+  const [activeStep, setActiveStep] = useState(-1);
+  const [isQuiz, setIsQuiz] = useState(false);
 
-  // Re-trigger stroke animation and position whenever the target element changes
+  const isWriting = writeChar !== null;
+
   useEffect(() => {
-    if (!request) return;
-    setAnimKey((k) => k + 1);
-  }, [request?.el, request?.key, dictVersion]);
+    onWritingChange(isWriting);
+  }, [isWriting, onWritingChange]);
 
+  // Reset writing side whenever the target word changes or card closes
+  useEffect(() => {
+    turnRef.current++;
+    writerRef.current?.cancelQuiz();
+    writerRef.current = null;
+    setWriteChar(null);
+    setIsQuiz(false);
+    setActiveStep(-1);
+    setWrStatus('');
+    if (request) {
+      setAnimKey((k) => k + 1);
+    }
+  }, [request?.el, request?.key]);
+
+  // Escape flips back from writing side to word front before closing
+  useEffect(() => {
+    if (!isWriting) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        turnRef.current++;
+        writerRef.current?.cancelQuiz();
+        writerRef.current = null;
+        setWriteChar(null);
+        setIsQuiz(false);
+        setActiveStep(-1);
+      }
+    };
+    window.addEventListener('keydown', onEsc, true);
+    return () => window.removeEventListener('keydown', onEsc, true);
+  }, [isWriting]);
+
+  // Smart positioning for front side & clamping when flipped to writing side
   useEffect(() => {
     const card = cardRef.current;
     if (!request || !card) return;
@@ -98,6 +154,14 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
         setPosStyle({});
         return;
       }
+      if (writeChar) {
+        const r = card.getBoundingClientRect();
+        const left = Math.max(12, Math.min(r.left, window.innerWidth - (card.offsetWidth || 430) - 12));
+        const top = Math.max(52, Math.min(r.top || 52, window.innerHeight - (card.offsetHeight || 420) - 10));
+        setPosStyle({ left: `${Math.round(left)}px`, top: `${Math.round(top)}px` });
+        return;
+      }
+
       const r = request.el.getClientRects()[0] || request.el.getBoundingClientRect();
       const w = card.offsetWidth || (request.key.startsWith('zh:') && request.form.length > 2 ? 540 : 416);
       const h = card.offsetHeight || 280;
@@ -140,24 +204,220 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
       });
     };
 
-    // Place on next frame so dimensions reflect rendered content
     const raf = requestAnimationFrame(place);
     window.addEventListener('resize', place);
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', place);
     };
-  }, [request, animKey, dictVersion, prefs.uiLang]);
+  }, [request, animKey, dictVersion, prefs.uiLang, writeChar]);
+
+  const getWriterLayer = () => {
+    const groups = inkRef.current?.querySelectorAll('svg > g > g');
+    return groups && groups.length > 1 ? groups[1] : null;
+  };
+
+  const animateFrom = useCallback(
+    async (from = 0) => {
+      const pen = writerRef.current;
+      if (!pen || !writeChar) return;
+      const g = getCharCard(writeChar);
+      const n = g?.s?.length || 0;
+      if (!n) return;
+
+      const mine = ++turnRef.current;
+      pen.cancelQuiz();
+      setIsQuiz(false);
+      await pen.hideCharacter({ duration: 0 });
+      if (mine !== turnRef.current) return;
+
+      const layer = getWriterLayer();
+      if (layer) {
+        Array.from(layer.children).forEach((el, idx) => {
+          el.classList.toggle('done', idx < from);
+        });
+      }
+
+      for (let i = from; i < n; i++) {
+        setActiveStep(i);
+        setWrStatus(
+          localizeText(lang, `Γραμμή ${i + 1} από ${n}`, `Stroke ${i + 1} of ${n}`)
+        );
+        await pen.animateStroke(i);
+        if (mine !== turnRef.current) return;
+        await pause(130);
+        if (mine !== turnRef.current) return;
+      }
+
+      setActiveStep(-1);
+      setWrStatus(
+        n === 1
+          ? localizeText(lang, 'Μία γραμμή όλο κι όλο. Σειρά σου.', 'Just one stroke. Your turn.')
+          : localizeText(lang, `${n} γραμμές. Σειρά σου.`, `${n} strokes. Your turn.`)
+      );
+    },
+    [writeChar, lang]
+  );
+
+  const startQuiz = useCallback(() => {
+    const pen = writerRef.current;
+    if (!pen || !writeChar) return;
+    const g = getCharCard(writeChar);
+    const n = g?.s?.length || 0;
+    if (!n) return;
+
+    turnRef.current++;
+    const layer = getWriterLayer();
+    if (layer) {
+      Array.from(layer.children).forEach((el) => el.classList.remove('done'));
+    }
+    setIsQuiz(true);
+    setActiveStep(0);
+    setWrStatus(
+      localizeText(
+        lang,
+        'Γράψε την πρώτη γραμμή μέσα στο τετράγωνο.',
+        'Draw the first stroke inside the square.'
+      )
+    );
+
+    pen.quiz({
+      leniency: 1.25,
+      showHintAfterMisses: 2,
+      onCorrectStroke: (d) => {
+        if (d.strokesRemaining) {
+          setActiveStep(d.strokeNum + 1);
+          setWrStatus(
+            localizeText(
+              lang,
+              `Σωστά. Γραμμή ${d.strokeNum + 2} από ${n}.`,
+              `Right. Stroke ${d.strokeNum + 2} of ${n}.`
+            )
+          );
+        }
+      },
+      onMistake: (d) => {
+        setWrStatus(
+          d.mistakesOnStroke > 1
+            ? localizeText(
+                lang,
+                'Κοίτα τη γραμμή που ανάβει και ξαναδοκίμασε.',
+                'Watch the stroke that lights up and try again.'
+              )
+            : localizeText(lang, 'Όχι ακόμα. Ξαναδοκίμασε.', 'Not yet. Try again.')
+        );
+      },
+      onComplete: (d) => {
+        setActiveStep(-1);
+        setIsQuiz(false);
+        setWrStatus(
+          d.totalMistakes
+            ? localizeText(
+                lang,
+                `Το έγραψες. Λάθη: ${d.totalMistakes}.`,
+                `You wrote it. Mistakes: ${d.totalMistakes}.`
+              )
+            : localizeText(
+                lang,
+                'Το έγραψες, χωρίς κανένα λάθος.',
+                'You wrote it, without a single mistake.'
+              )
+        );
+      },
+    });
+  }, [writeChar, lang]);
+
+  // Mount & configure HanziWriter when flipped to a character
+  useEffect(() => {
+    if (!writeChar || !inkRef.current) return;
+    const g = getCharCard(writeChar);
+    if (!g?.s?.length) return;
+
+    const mine = ++turnRef.current;
+    const target = inkRef.current;
+    target.innerHTML = '';
+
+    const css = getComputedStyle(document.documentElement);
+    const inkColor = css.getPropertyValue('--ink').trim() || '#181c1a';
+    const soundColor = css.getPropertyValue('--sound').trim() || '#96640a';
+    const size = window.innerWidth <= 384 ? 197 : 229;
+
+    const pen = HanziWriter.create(target, writeChar, {
+      width: size,
+      height: size,
+      padding: 12,
+      showCharacter: false,
+      showOutline: true,
+      strokeColor: inkColor,
+      outlineColor: inkColor,
+      drawingColor: inkColor,
+      highlightColor: soundColor,
+      drawingWidth: 26,
+      strokeAnimationSpeed: 1.15,
+      strokeHighlightSpeed: 1.4,
+      charDataLoader: (_char, onComplete) => {
+        onComplete({
+          strokes: g.s!.map((st) => st[1]),
+          medians: g.s!.map((st) => parseMedians(st[2])),
+        });
+      },
+    });
+    writerRef.current = pen;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (async () => {
+      await pen.getCharacterData();
+      await pause(0);
+      if (mine !== turnRef.current) return;
+
+      // Color outline in --ghost and strokes by semantic (jade) / phonetic (ochre) / ink
+      const groups = target.querySelectorAll('svg > g > g');
+      if (groups[0]) {
+        Array.from(groups[0].children).forEach((p) => {
+          (p as SVGElement).style.stroke = 'var(--ghost)';
+        });
+      }
+      if (groups[1]) {
+        Array.from(groups[1].children).forEach((p, idx) => {
+          const role = g.s?.[idx]?.[0];
+          (p as SVGElement).style.stroke =
+            role === 's' ? 'var(--zh)' : role === 'p' ? 'var(--sound)' : 'var(--ink)';
+        });
+      }
+
+      if (reducedMotion) {
+        setWrStatus(
+          localizeText(
+            lang,
+            `${g.s!.length} γραμμές. Πάτα «Δείξε το ξανά» για να το δεις.`,
+            `${g.s!.length} strokes. Press “Show me again” to watch.`
+          )
+        );
+      } else {
+        await pause(240);
+        if (mine === turnRef.current) {
+          animateFrom(0);
+        }
+      }
+    })();
+
+    return () => {
+      turnRef.current++;
+      pen.cancelQuiz();
+      if (writerRef.current === pen) writerRef.current = null;
+      target.innerHTML = '';
+    };
+  }, [writeChar, isNight, lang, animateFrom]);
 
   if (!request) return null;
 
   const isZh = request.key.startsWith('zh:');
-  const lang: StoryLang = isZh ? 'zh' : 'es';
+  const storyLang: StoryLang = isZh ? 'zh' : 'es';
   const rawKey = request.key.slice(3).split('|')[0];
   const w = getWordCard(request.key);
   const elGloss = w?.el || request.fallbackEl || '';
   const enGloss = w?.en || request.fallbackEn || elGloss;
-  const shownGloss = localizeText(prefs.uiLang, elGloss, enGloss);
+  const shownGloss = localizeText(lang, elGloss, enGloss);
 
   const atStory = (id: string) => {
     const [b, n] = id.split('-');
@@ -170,12 +430,15 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
     return `/story/${b}/${Number(n)}`;
   };
 
-  const saveKey = `${lang}:${rawKey}`;
+  const saveKey = `${storyLang}:${rawKey}`;
   const saved = isWordSaved(saveKey);
 
-  // Build Chinese animated SVG glyphs & character cards
-  let totalStrokes = 0;
   const charsList = isZh ? [...rawKey] : [];
+  const writableChars = isZh
+    ? Array.from(new Set(charsList)).filter((c) => Boolean(getCharCard(c)?.s?.length))
+    : [];
+
+  let totalStrokes = 0;
   if (isZh) {
     charsList.forEach((c) => {
       totalStrokes += (getCharCard(c)?.s || []).length;
@@ -184,25 +447,148 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
   const strokeStepMs = Math.min(62, 1500 / Math.max(totalStrokes, 1));
   let strokeCursor = 0;
 
+  const openWriter = (ch: string) => {
+    if (!getCharCard(ch)?.s?.length) return;
+    onPin();
+    setWriteChar(ch);
+  };
+
+  // Back side: Hanzi Writer interactive practice card
+  if (writeChar) {
+    const g = getCharCard(writeChar);
+    const strokes = g?.s || [];
+    return (
+      <div
+        id="card"
+        ref={cardRef}
+        className="card pin back"
+        role="dialog"
+        aria-label={`${localizeText(lang, 'Πώς γράφεται το', 'How to write')} ${writeChar}`}
+        style={posStyle}
+        onPointerEnter={onHoverEnter}
+        onPointerLeave={onHoverLeave}
+      >
+        <button type="button" className="x" aria-label={t.close} onClick={onClose}>
+          ×
+        </button>
+
+        <div className="wr">
+          <button
+            type="button"
+            className="turn"
+            onClick={() => {
+              turnRef.current++;
+              writerRef.current?.cancelQuiz();
+              writerRef.current = null;
+              setWriteChar(null);
+              setIsQuiz(false);
+              setActiveStep(-1);
+            }}
+          >
+            {t.backToWord}
+          </button>
+
+          <div className="wr-main">
+            <div className={`pad${isQuiz ? ' try' : ''}`}>
+              <svg className="rice" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <path
+                  vectorEffect="non-scaling-stroke"
+                  d="M50 0V100M0 50H100M0 0L100 100M100 0L0 100"
+                />
+              </svg>
+              <div className="ink" ref={inkRef} />
+            </div>
+
+            <div className="wr-side">
+              {writableChars.length > 1 && (
+                <div className="wr-chars">
+                  {writableChars.map((ch) => (
+                    <button
+                      key={ch}
+                      type="button"
+                      lang="zh-Hans"
+                      aria-pressed={ch === writeChar}
+                      onClick={() => setWriteChar(ch)}
+                    >
+                      {ch}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="r">{g?.p || ''}</p>
+              <p className="mean">{localizeText(lang, g?.el || '', g?.en || g?.el || '')}</p>
+              <button type="button" className="plain" onClick={() => animateFrom(0)}>
+                {t.showMeAgain}
+              </button>
+              <button
+                type="button"
+                className="plain"
+                aria-pressed={isQuiz}
+                onClick={startQuiz}
+              >
+                {t.writeItYourself}
+              </button>
+            </div>
+          </div>
+
+          <p className="wr-say" aria-live="polite">
+            {wrStatus}
+          </p>
+
+          <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+            <defs>
+              {strokes.map((st, idx) => (
+                <path key={idx} id={`wr-step-${idx}`} d={st[1]} />
+              ))}
+            </defs>
+          </svg>
+          <div className="steps" role="group" aria-label={t.strokeOrder}>
+            {strokes.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                className={activeStep === idx ? 'on' : undefined}
+                aria-label={`${t.strokeWord} ${idx + 1}`}
+                onClick={() => animateFrom(idx)}
+              >
+                <svg viewBox="0 0 1024 1024" aria-hidden="true">
+                  <g transform="matrix(1 0 0 -1 0 900)">
+                    {strokes.slice(0, idx + 1).map((__, k) => (
+                      <use
+                        key={k}
+                        href={`#wr-step-${k}`}
+                        className={k === idx ? 'now' : undefined}
+                      />
+                    ))}
+                  </g>
+                </svg>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const lnLabel = (code: string) => {
     const pair = dictMeta?.ln?.[code];
-    return pair ? localizeText(prefs.uiLang, pair[0], pair[1]) : code;
+    return pair ? localizeText(lang, pair[0], pair[1]) : code;
   };
   const posLabel = (code: string) => {
     const pair = dictMeta?.pos?.[code];
-    return pair ? localizeText(prefs.uiLang, pair[0], pair[1]) : '';
+    return pair ? localizeText(lang, pair[0], pair[1]) : '';
   };
 
   const esMeta = !isZh
     ? [
         w?.ps ? posLabel(w.ps) : '',
         w?.g === 'f'
-          ? localizeText(prefs.uiLang, 'θηλυκό', 'feminine')
+          ? localizeText(lang, 'θηλυκό', 'feminine')
           : w?.g === 'm'
-          ? localizeText(prefs.uiLang, 'αρσενικό', 'masculine')
+          ? localizeText(lang, 'αρσενικό', 'masculine')
           : '',
         request.extra && TENSE_LABELS[request.extra]
-          ? localizeText(prefs.uiLang, TENSE_LABELS[request.extra][0], TENSE_LABELS[request.extra][1])
+          ? localizeText(lang, TENSE_LABELS[request.extra][0], TENSE_LABELS[request.extra][1])
           : '',
       ]
         .filter(Boolean)
@@ -238,11 +624,11 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
               strokeCursor += (g?.s || []).length;
               if (!g || !g.s || g.s.length === 0) {
                 return (
-                  <svg key={`${ch}-${ci}`} viewBox="0 0 256 256" aria-hidden="true">
+                  <svg key={`${ch}-${ci}`} viewBox="0 0 1024 1024" aria-hidden="true">
                     <text
-                      x="128"
-                      y="212"
-                      fontSize="214"
+                      x="512"
+                      y="848"
+                      fontSize="856"
                       textAnchor="middle"
                       style={{ fontFamily: 'var(--kai)', fill: 'var(--ink)' }}
                     >
@@ -252,36 +638,55 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
                 );
               }
               return (
-                <svg key={`${ch}-${ci}`} viewBox="0 0 256 256" role="img" aria-label={ch}>
-                  {g.s.map((s, si) => {
-                    const clipId = `kc-${animKey}-${ci}-${si}`;
-                    const kls = s[0] === 's' ? 'k-s' : s[0] === 'p' ? 'k-p' : 'k-ink';
-                    const idxStyle = { ['--i' as any]: from + si };
-                    return (
-                      <React.Fragment key={si}>
-                        <clipPath id={clipId}>
-                          <path d={s[1]} />
-                        </clipPath>
-                        {s[2] && (
-                          <polyline
-                            className={`br ${kls}`}
-                            pathLength={1}
-                            points={s[2]}
-                            clipPath={`url(#${clipId})`}
-                            style={idxStyle}
-                          />
-                        )}
-                        <path className={`st ${kls}`} d={s[1]} style={idxStyle} />
-                      </React.Fragment>
-                    );
-                  })}
-                </svg>
+                <button
+                  key={`${ch}-${ci}`}
+                  type="button"
+                  className="sq"
+                  aria-label={`${localizeText(lang, 'Πώς γράφεται το', 'How to write')} ${ch}`}
+                  onClick={() => openWriter(ch)}
+                >
+                  <svg viewBox="0 0 1024 1024" aria-hidden="true">
+                    <g transform="matrix(1 0 0 -1 0 900)">
+                      {g.s.map((s, si) => {
+                        const clipId = `kc-${animKey}-${ci}-${si}`;
+                        const kls = s[0] === 's' ? 'k-s' : s[0] === 'p' ? 'k-p' : 'k-ink';
+                        const idxStyle = { ['--i' as any]: from + si };
+                        return (
+                          <React.Fragment key={si}>
+                            <clipPath id={clipId}>
+                              <path d={s[1]} />
+                            </clipPath>
+                            {s[2] && (
+                              <polyline
+                                className={`br ${kls}`}
+                                pathLength={1}
+                                points={s[2]}
+                                clipPath={`url(#${clipId})`}
+                                style={idxStyle}
+                              />
+                            )}
+                            <path className={`st ${kls}`} d={s[1]} style={idxStyle} />
+                          </React.Fragment>
+                        );
+                      })}
+                    </g>
+                  </svg>
+                </button>
               );
             })}
+            {writableChars.length > 0 && (
+              <button
+                type="button"
+                className="how"
+                onClick={() => openWriter(writableChars[0])}
+              >
+                {t.howToWrite}
+              </button>
+            )}
           </div>
           <span className="say">{request.extra || w?.p || ''}</span>
           <span className="lv">
-            {w?.h ? `HSK ${w.h === '7' ? localizeText(prefs.uiLang, '7 ως 9', '7 to 9') : w.h}` : ''}
+            {w?.h ? `HSK ${w.h === '7' ? localizeText(lang, '7 ως 9', '7 to 9') : w.h}` : ''}
           </span>
           <p className="gl">{shownGloss}</p>
         </div>
@@ -309,7 +714,7 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
         if (w?.d && w.d.length > 0) {
           lines.push(
             <p key="d">
-              <b>{localizeText(prefs.uiLang, isZh ? 'Αγγλικό λεξικό' : 'Αγγλικά', 'Dictionary')}</b>{' '}
+              <b>{localizeText(lang, isZh ? 'Αγγλικό λεξικό' : 'Αγγλικά', 'Dictionary')}</b>{' '}
               {w.d.join('; ')}
             </p>
           );
@@ -318,7 +723,7 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
           const [clChar, clPy] = w.cl.split(' ');
           lines.push(
             <p key="cl">
-              <b>{localizeText(prefs.uiLang, 'Μετριέται με', 'Counted with')}</b>{' '}
+              <b>{localizeText(lang, 'Μετριέται με', 'Counted with')}</b>{' '}
               <span lang="zh-Hans" className="z">
                 {clChar}
               </span>{' '}
@@ -326,13 +731,13 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
             </p>
           );
         }
-        if (prefs.uiLang === 'en' && elGloss) {
+        if (lang === 'en' && elGloss) {
           lines.push(
             <p key="el">
               <b>Greek</b> {elGloss}
             </p>
           );
-        } else if (prefs.uiLang === 'el' && enGloss && !w?.d?.length && enGloss !== elGloss) {
+        } else if (lang === 'el' && enGloss && !w?.d?.length && enGloss !== elGloss) {
           lines.push(
             <p key="en">
               <b>Αγγλικά</b> {enGloss}
@@ -351,16 +756,16 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
             const old = w?.t ? [...w.t][idx] : g.o || '';
             const solo =
               charsList.length === 1 &&
-              localizeText(prefs.uiLang, g.el, g.en) === shownGloss;
+              localizeText(lang, g.el, g.en) === shownGloss;
             return (
               <div key={`${ch}-${idx}`} className="ch">
                 <b lang="zh-Hans">{ch}</b>
                 <div className="r">
                   <i>{g.p}</i>
-                  {solo ? '' : localizeText(prefs.uiLang, g.el, g.en)}{' '}
+                  {solo ? '' : localizeText(lang, g.el, g.en)}{' '}
                   {old && old !== ch && (
                     <span className="old">
-                      {localizeText(prefs.uiLang, 'παλιά', 'once')}{' '}
+                      {localizeText(lang, 'παλιά', 'once')}{' '}
                       <span lang="zh-Hant">{old}</span>
                     </span>
                   )}
@@ -376,19 +781,21 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
                       q[1] === 's' ? (
                         <span key={qi} className="s">
                           <b lang="zh-Hans">{q[0]}</b>
-                          {localizeText(prefs.uiLang, q[2], q[3])}
+                          {localizeText(lang, q[2], q[3])}
                         </span>
                       ) : (
                         <span key={qi} className="p">
                           <b lang="zh-Hans">{q[0]}</b>
-                          {localizeText(prefs.uiLang, 'ήχος', 'sound')} {q[2]}
+                          {localizeText(lang, 'ήχος', 'sound')} {q[2]}
                         </span>
                       )
                     )}
                   </div>
                 )}
                 {(g.nl || g.ne) && (
-                  <p className="nt">{renderHanziText(localizeText(prefs.uiLang, g.nl || g.ne || '', g.ne || g.nl || ''))}</p>
+                  <p className="nt">
+                    {renderHanziText(localizeText(lang, g.nl || g.ne || '', g.ne || g.nl || ''))}
+                  </p>
                 )}
               </div>
             );
@@ -404,16 +811,16 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
             {w.r[0].map((r, ri) =>
               r[0] === 'es' ? (
                 <li key={ri}>
-                  <b lang="es">{localizeText(prefs.uiLang, r[1], r[2])}</b>
+                  <b lang="es">{localizeText(lang, r[1], r[2])}</b>
                 </li>
               ) : (
                 <li key={ri} className={r[0]}>
                   <b>{r[1]}</b>{' '}
-                  {localizeText(prefs.uiLang, r[3], r[4]) && (
+                  {localizeText(lang, r[3], r[4]) && (
                     <>
-                      {localizeText(prefs.uiLang, '«', '“')}
-                      {localizeText(prefs.uiLang, r[3], r[4])}
-                      {localizeText(prefs.uiLang, '»', '”')}{' '}
+                      {localizeText(lang, '«', '“')}
+                      {localizeText(lang, r[3], r[4])}
+                      {localizeText(lang, '»', '”')}{' '}
                     </>
                   )}
                   <small>{lnLabel(r[0])}</small>
@@ -421,9 +828,9 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
               )
             )}
           </ol>
-          {localizeText(prefs.uiLang, w.r[1], w.r[2]) && (
+          {localizeText(lang, w.r[1], w.r[2]) && (
             <p className="nt" style={{ marginTop: 7 }}>
-              {localizeText(prefs.uiLang, w.r[1], w.r[2])}
+              {localizeText(lang, w.r[1], w.r[2])}
             </p>
           )}
         </section>
@@ -435,7 +842,7 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
           <span className="o" lang={isZh ? 'zh-Hans' : 'es'}>
             {renderExampleHighlight(w.x[1], isZh, isZh ? rawKey : (w.x[4] || rawKey))}
           </span>
-          <p>{localizeText(prefs.uiLang, w.x[2], w.x[3])}</p>
+          <p>{localizeText(lang, w.x[2], w.x[3])}</p>
           <Link to={routeStory(w.x[0])} onClick={onClose}>
             {atStory(w.x[0])}
           </Link>
@@ -461,7 +868,7 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
             toggleSaveWord({
               key: saveKey,
               word: rawKey,
-              lang,
+              lang: storyLang,
               py: isZh ? request.extra || w?.p : undefined,
               lemma: !isZh ? rawKey : undefined,
               el: elGloss,
@@ -480,15 +887,15 @@ export const WordIndexCard: React.FC<WordIndexCardProps> = ({
         {w ? (
           w.s > 1 ? (
             <>
-              {w.n} {localizeText(prefs.uiLang, 'φορές σε', 'times in')} {w.s}{' '}
-              {localizeText(prefs.uiLang, 'ιστορίες, πρώτη στο', 'stories, first in')}{' '}
+              {w.n} {localizeText(lang, 'φορές σε', 'times in')} {w.s}{' '}
+              {localizeText(lang, 'ιστορίες, πρώτη στο', 'stories, first in')}{' '}
               <Link to={routeStory(w.f)} onClick={onClose}>
                 {atStory(w.f)}
               </Link>
               .{' '}
             </>
           ) : (
-            <>{localizeText(prefs.uiLang, 'Τη συναντάς μόνο εδώ. ', 'You meet it only here. ')}</>
+            <>{localizeText(lang, 'Τη συναντάς μόνο εδώ. ', 'You meet it only here. ')}</>
           )
         ) : null}
         <br />

@@ -16,7 +16,6 @@ import {
   hyphenateGreek,
   localizeText,
   spriteCellStyle,
-  typewriterQuotes,
 } from '../utils/textHelpers';
 import type { CatalogLevel, FrontStoryData, PaperKind, StoryLang, UiLang } from '../types';
 
@@ -24,6 +23,7 @@ type IndexRow = [string, string, string, string, string, PaperKind, number];
 type Index726 = Record<string, IndexRow[]>;
 
 const SHELF_ORDER = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8', 'h9'];
+const SAMPLE_ID: Record<StoryLang, string> = { zh: 'h9-06', es: 'b1-01' };
 
 const CLUES: Record<string, [string, string]> = {
   ADUANA: ['Εκεί που σου ανοίγουν τη βαλίτσα', 'Where they open your suitcase'],
@@ -56,13 +56,16 @@ function atLabel(id: string, lang: UiLang): string {
   return `${code}, ${lang === 'el' ? 'κεφάλαιο' : 'chapter'}\u00a0${Number(n)}`;
 }
 
+function pagesLabel(n: number, lang: UiLang): string {
+  return `${n} ${n === 1 ? (lang === 'el' ? 'ιστορία' : 'story') : (lang === 'el' ? 'ιστορίες' : 'stories')}`;
+}
+
 function renderCuratedTokens(
   id: string,
   toks: (string | [string, string, string])[],
   dictVersion: number
 ): React.ReactNode {
   const prefix = isZhId(id) ? 'zh:' : 'es:';
-  // dictVersion referenced intentionally so React re-renders once front.json arrives
   void dictVersion;
   return toks.map((x, i) => {
     if (typeof x === 'string') return x;
@@ -99,8 +102,10 @@ export const HomePage: React.FC = () => {
 
   const [frontStories, setFrontStories] = useState<Record<string, FrontStoryData>>({});
   const [index726, setIndex726] = useState<Index726 | null>(null);
-  const [selectedBook, setSelectedBook] = useState<string>('a1');
-  const [shelfWide, setShelfWide] = useState(false);
+  const [selectedBook, setSelectedBook] = useState<string>('h9');
+  const [selectedUnit, setSelectedUnit] = useState<number>(0);
+  const [sampleLang, setSampleLang] = useState<StoryLang>('zh');
+  const [peekTarget, setPeekTarget] = useState<{ bookId: string; unitIdx: number } | null>(null);
 
   const [paperFilter, setPaperFilter] = useState<'' | PaperKind>('');
   const [tongueFilter, setTongueFilter] = useState<'' | StoryLang>('');
@@ -110,7 +115,8 @@ export const HomePage: React.FC = () => {
   const [solvedClues, setSolvedClues] = useState<Set<string>>(() => new Set(['MUSA', 'COSMOS', 'SUITE', 'ISLAM']));
   const [hoverClue, setHoverClue] = useState<string | null>(null);
 
-  const spinesRef = useRef<HTMLDivElement>(null);
+  const caseRef = useRef<HTMLDivElement>(null);
+  const pulledRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch('/data/front-stories.json')
@@ -123,7 +129,7 @@ export const HomePage: React.FC = () => {
       .catch(() => {});
   }, []);
 
-  // Load bilingual word search dictionary once user types a query in #all
+  // Load bilingual word search dictionary once user types a query in #all (2+ chars or any Hanzi)
   useEffect(() => {
     const qt = searchQ.trim();
     if ((qt.length >= 2 || /[\u3400-\u9fff]/.test(qt)) && !words) {
@@ -137,16 +143,37 @@ export const HomePage: React.FC = () => {
     return SHELF_ORDER.map((id) => map.get(id)).filter(Boolean) as CatalogLevel[];
   }, [catalog]);
 
-  // Auto-fit vertical book spine titles so they fit inside each spine
+  const totalTomes = useMemo(
+    () => orderedBooks.reduce((acc, b) => acc + (b.units?.length || 1), 0),
+    [orderedBooks]
+  );
+
+  // Auto-fit vertical typography on all 89 volume spines (.vol) and narrow-screen book spines (.spine)
   useEffect(() => {
     const fitSpines = () => {
-      const container = spinesRef.current;
+      const container = caseRef.current;
       if (!container) return;
+
+      const vols = Array.from(container.querySelectorAll<HTMLSpanElement>('.vol .ti span')).filter(
+        (x) => x.offsetParent !== null
+      );
+      vols.forEach((x) => {
+        x.style.fontSize = '16px';
+      });
+      const measures = vols.map((x) => {
+        const p = x.parentElement!;
+        return [x, p.clientWidth, p.clientHeight, x.offsetHeight] as const;
+      });
+      measures.forEach(([x, w, h, len]) => {
+        if (!w || !h || !len) return;
+        x.style.fontSize = `${Math.max(11, Math.min(18, w * 0.74, (16 * h) / len)).toFixed(1)}px`;
+      });
+
       const r = document.createRange();
       container.querySelectorAll<HTMLSpanElement>('.spine .ti span').forEach((el) => {
         const parent = el.parentElement;
         if (!parent || !parent.clientWidth) return;
-        let f = 23;
+        let f = 27;
         let rect: DOMRect;
         r.selectNodeContents(el);
         do {
@@ -155,6 +182,7 @@ export const HomePage: React.FC = () => {
         } while (f > 11 && (rect.width > parent.clientWidth + 1 || rect.height > parent.clientHeight + 1));
       });
     };
+
     const raf = requestAnimationFrame(fitSpines);
     window.addEventListener('resize', fitSpines);
     document.fonts?.ready?.then(fitSpines);
@@ -162,7 +190,7 @@ export const HomePage: React.FC = () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', fitSpines);
     };
-  }, [orderedBooks, lang]);
+  }, [orderedBooks, index726, lang]);
 
   const getStoryMeta = (id: string) => {
     const [b, nStr] = id.split('-');
@@ -219,26 +247,16 @@ export const HomePage: React.FC = () => {
       return txt ? <p key={i}>{txt}</p> : null;
     });
 
-  const renderAd = (id: string, lineIndices: number[], isBig = false) => {
+  const renderAd = (id: string, lineIndices: number[]) => {
     const s = getStoryMeta(id);
     return (
-      <div className={`ad${isBig ? ' big' : ''}`}>
+      <div className="ad">
         <h4 className="news-h">
           <Link to={routeOf(id)}>{s.title}</Link>
         </h4>
         <p className="orig" lang={s.langAttr}>
           {renderCuratedTokens(id, s.tt, dictVersion)}
         </p>
-        {isBig && (
-          <img
-            className="art"
-            src={storyImageUrl(s.b, s.n)}
-            alt={s.title}
-            width={1024}
-            height={585}
-            loading="lazy"
-          />
-        )}
         <p>{lineIndices.map((i) => getLineText(id, i)).filter(Boolean).join(' ')}</p>
       </div>
     );
@@ -272,7 +290,7 @@ export const HomePage: React.FC = () => {
     return { w: g.w, sorted, cells, numMap };
   }, [dictMeta?.cross]);
 
-  // All 726 unified list (interleaved across books, matching reference HTML)
+  // All 726 unified list (interleaved across books)
   const allRows = useMemo(() => {
     if (!index726) return [];
     const list: { id: string; b: string; n: number; row: IndexRow; order: number; zh: boolean; searchStr: string }[] = [];
@@ -311,9 +329,19 @@ export const HomePage: React.FC = () => {
     return searchBilingualWords(words, searchQ).slice(0, 8);
   }, [words, searchQ]);
 
-  const h504 = getStoryMeta('h5-04');
-  const b101 = getStoryMeta('b1-01');
+  const handleSelectVolume = (bookId: string, unitIdx = 0, shouldScroll = true) => {
+    setSelectedBook(bookId);
+    setSelectedUnit(unitIdx);
+    const nextLang: StoryLang = isZhId(bookId) ? 'zh' : 'es';
+    if (nextLang !== sampleLang) setSampleLang(nextLang);
+    if (shouldScroll) {
+      pulledRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  };
+
   const pulledBook = catalog.find((c) => c.id === selectedBook) || orderedBooks[0];
+  const sampleId = SAMPLE_ID[sampleLang];
+  const sampleStory = getStoryMeta(sampleId);
   const todayStr = formatTodayDate(lang);
 
   const stockRows: [string, string, string, string][] = [
@@ -344,9 +372,99 @@ export const HomePage: React.FC = () => {
     </div>
   );
 
+  const renderTier = (isZhTier: boolean) => {
+    const tierBooks = orderedBooks.filter((b) => (b.lang === 'zh') === isZhTier);
+    const totalStories = tierBooks.reduce((a, b) => a + b.count, 0);
+    return (
+      <section className={`tier ${isZhTier ? 'zh' : 'es'}`}>
+        <h3>
+          {isZhTier ? t.tongueZh : t.tongueEs}{' '}
+          <small>
+            {isZhTier
+              ? localizeText(lang, 'από το HSK 1 ως το HSK 9', 'from HSK 1 to HSK 9')
+              : localizeText(lang, 'από το A1 ως το C2', 'from A1 to C2')}
+            , {pagesLabel(totalStories, lang)}
+          </small>
+        </h3>
+        <div className="sets">
+          {tierBooks.map((b) => {
+            const name = localizeText(lang, b.title_el, b.title_en);
+            const units = b.units || [[b.title_el, b.title_en, b.intro_el, b.intro_en]];
+            const bookRows = index726?.[b.id] || [];
+            const unitCounts = units.map((_, k) => {
+              const cnt = bookRows.filter((r) => r[6] === k + 1).length;
+              return cnt || Math.max(1, Math.round(b.count / units.length));
+            });
+            const setWeight = unitCounts.reduce((a, x) => a + x + 7, 0);
+            return (
+              <div
+                key={b.id}
+                className="set"
+                style={{
+                  ['--n' as any]: setWeight,
+                  ['--c' as any]: LEVEL_CLOTH[b.id] || '#8c2f18',
+                  ['--h' as any]: `${LEVEL_HEIGHT[b.id] || 0}px`,
+                }}
+              >
+                <div className="vols">
+                  {units.map((u, k) => {
+                    const expanded = selectedBook === b.id && selectedUnit === k;
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        className="vol"
+                        tabIndex={-1}
+                        style={{ ['--n' as any]: unitCounts[k] + 7 }}
+                        aria-expanded={expanded}
+                        aria-label={`${b.code}, ${t.volumeWord} ${k + 1}, ${localizeText(lang, u[0], u[1])}, ${pagesLabel(unitCounts[k], lang)}`}
+                        onMouseEnter={() => setPeekTarget({ bookId: b.id, unitIdx: k })}
+                        onClick={() => handleSelectVolume(b.id, k, true)}
+                      >
+                        <span className="ti">
+                          <span>{localizeText(lang, u[0], u[1])}</span>
+                        </span>
+                        <span className="no">{k + 1}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className="spine"
+                  aria-expanded={selectedBook === b.id}
+                  aria-label={`${b.code}, ${name}, ${pagesLabel(b.count, lang)}`}
+                  onClick={() => handleSelectVolume(b.id, 0, true)}
+                >
+                  <span className="ti">
+                    <span>{name}</span>
+                  </span>
+                  <span className="no">{b.code.replace('HSK ', '')}</span>
+                </button>
+                <i className="edge" />
+                <button
+                  type="button"
+                  className="tag"
+                  onClick={() => handleSelectVolume(b.id, 0, true)}
+                >
+                  <b>{b.code}</b>
+                  <span>{name}</span>
+                  <small>{pagesLabel(b.count, lang)}</small>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    );
+  };
+
+  const peekBook = peekTarget ? catalog.find((c) => c.id === peekTarget.bookId) : null;
+  const peekUnit = peekBook?.units?.[peekTarget?.unitIdx ?? 0];
+
   return (
-    <main>
-      {/* 1. Masthead & Door */}
+    <main id="top">
+      {/* 1. Compact Masthead & Door */}
       <header className="mast">
         <div className="wrap">
           <div className="masthead">
@@ -415,7 +533,11 @@ export const HomePage: React.FC = () => {
               )}
             </div>
 
-            <Link to="/story/h9/6" className="pic" aria-label={t.ix1}>
+            <Link
+              to="/story/h9/6"
+              className="pic"
+              aria-label={localizeText(lang, 'Το παπούτσι που κοιτάζει μέσα', 'The Shoes Facing Inside')}
+            >
               <img
                 className="art"
                 src={storyImageUrl('h9', 6)}
@@ -427,16 +549,16 @@ export const HomePage: React.FC = () => {
 
             <nav className="index" aria-label={t.indexHeading}>
               <h2>{t.indexHeading}</h2>
-              <a href="#slip" data-p="1">
+              <a href="#shelf" data-p="1">
                 {t.ix1}
               </a>
-              <a href="#news" data-p="2">
+              <a href="#inside" data-p="2">
                 {t.ix2}
               </a>
-              <a href="#library" data-p="3">
+              <a href="#news" data-p="3">
                 {t.ix3}
               </a>
-              <a href="#shelf" data-p="4">
+              <a href="#crossword" data-p="4">
                 {t.ix4}
               </a>
               <a href="#all" data-p="5">
@@ -447,139 +569,260 @@ export const HomePage: React.FC = () => {
         </div>
       </header>
 
-      {/* 2. The crack & pushed typescript slip (h5-04) */}
-      <div className="crack" />
-      <div className="under">
-        <section className="slip wrap" id="slip">
-          <div>
-            <article className="sheet typed" data-show={prefs.showMode}>
-              <div className="leaf" aria-hidden="true">
-                <svg className="clip" viewBox="0 0 24 66">
-                  <path d="M9 50 V14 a7 7 0 0 1 14 0 v38 a10 10 0 0 1 -20 0 V18 a4 4 0 0 1 8 0 v28" />
-                </svg>
-                <b>一月</b>
-                <strong>7</strong>
-                <span>{localizeText(lang, 'Τετάρτη', 'Wednesday')}</span>
-              </div>
-
-              <p className="orig" lang="zh-Hans">
-                {renderCuratedTokens('h5-04', h504.tt, dictVersion)}
-              </p>
-              <h2>{h504.title}</h2>
-              <p className="by">
-                {h504.form}. {h504.bookTitle}, {t.chapterWord}&nbsp;4.
-              </p>
-              <div className="hint">
-                <p>
-                  <span className="fine">{t.slipHintFine}</span>
-                  <span className="coarse">{t.slipHintCoarse}</span>
-                </p>
-                {showSwitch}
-              </div>
-
-              <div className="lines">
-                {h504.lines.map((l, i) => (
-                  <div key={i}>
-                    <span className="o s" lang="zh-Hans" data-s={i}>
-                      <span className="in">
-                        {renderWho(l[0], true, lang)}
-                        {l[0] && <i className="kai">：</i>}
-                        {renderCuratedTokens('h5-04', l[1], dictVersion)}
-                      </span>
-                    </span>
-                    <span className="t s" data-s={i}>
-                      <span className="in">
-                        {renderWho(l[0], false, lang)}
-                        {l[0] && <i className="kai">: </i>}
-                        {typewriterQuotes(localizeText(lang, l[2], l[3]))}
-                      </span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </article>
+      {/* 2. Two-tier 89-volume Bookcase & Desk (immediately below header) */}
+      <section className="library" id="shelf">
+        <div className="wrap">
+          <div className="casehead">
+            <h2>{t.pickBook}</h2>
+            <p id="peek" aria-hidden="true">
+              {peekBook && peekUnit ? (
+                <>
+                  <b>
+                    {peekBook.code}, {t.volumeWord} {(peekTarget?.unitIdx ?? 0) + 1}.{' '}
+                    {localizeText(lang, peekUnit[0], peekUnit[1])}
+                  </b>
+                  <span>{localizeText(lang, peekUnit[2], peekUnit[3])}</span>
+                </>
+              ) : (
+                <>
+                  <span className="broadcase">
+                    {localizeText(
+                      lang,
+                      `Δεκαπέντε βιβλία σε ${totalTomes || 89} τόμους. Όσο πιο πολλές ιστορίες έχει ένας τόμος, τόσο πιο χοντρή η ράχη του. Τράβηξε έναν.`,
+                      `Fifteen books in ${totalTomes || 89} volumes. The more stories in a volume, the thicker its spine. Pull one out.`
+                    )}
+                  </span>
+                  <span className="narrowcase">
+                    {localizeText(
+                      lang,
+                      'Όσο πιο πολλές ιστορίες έχει ένα βιβλίο, τόσο πιο χοντρή η ράχη του. Τράβηξε ένα.',
+                      'The more stories in a book, the thicker its spine. Pull one out.'
+                    )}
+                  </span>
+                </>
+              )}
+            </p>
           </div>
 
-          <aside>
-            <figure>
-              <img
-                className="art"
-                src={storyImageUrl('h5', 4)}
-                alt={h504.title}
-                width={1024}
-                height={585}
-              />
-            </figure>
-            <h2>{t.slipTitle}</h2>
-            <p>
-              <span className="fine">{t.slipHintFine}</span>
-              <span className="coarse">{t.slipHintCoarse}</span>
-            </p>
-            {showSwitch}
-            <Link to="/story/h5/4" className="more-link">
-              {t.openFullChapter}
-            </Link>
-          </aside>
-        </section>
-      </div>
+          <div ref={caseRef} onMouseLeave={() => setPeekTarget(null)}>
+            {renderTier(false)}
+            {renderTier(true)}
+          </div>
+        </div>
 
-      {/* 3. Page 2 Broadsheet */}
+        <div className="desk">
+          {/* Pulled volume */}
+          {pulledBook && (() => {
+            const isZh = pulledBook.lang === 'zh';
+            const units = pulledBook.units || [[pulledBook.title_el, pulledBook.title_en, pulledBook.intro_el, pulledBook.intro_en]];
+            const safeUnitIdx = Math.min(selectedUnit, units.length - 1);
+            const activeUnit = units[safeUnitIdx];
+            const rows = index726?.[pulledBook.id] || [];
+            const unitRows = rows
+              .map((r, idx) => ({ r, n: idx + 1 }))
+              .filter((item) => item.r[6] === safeUnitIdx + 1);
+            const blurb =
+              localizeText(lang, pulledBook.blurb_el || '', pulledBook.blurb_en || '') ||
+              (units[0]
+                ? `${localizeText(lang, units[0][2], units[0][3])}.`
+                : localizeText(lang, pulledBook.intro_el, pulledBook.intro_en));
+
+            return (
+              <div className="pulled" id="pulled" ref={pulledRef} key={`${pulledBook.id}-${safeUnitIdx}`}>
+                <div className="wrap">
+                  <div className="about">
+                    <img
+                      className="art"
+                      src={levelCoverUrl(pulledBook.id)}
+                      alt={localizeText(lang, pulledBook.title_el, pulledBook.title_en)}
+                      width={720}
+                      height={411}
+                      loading="lazy"
+                    />
+                    <div>
+                      <h3>{localizeText(lang, pulledBook.title_el, pulledBook.title_en)}</h3>
+                      <p className="blurb">{blurb}</p>
+                      <p className="facts">
+                        {isZh ? t.tongueZh : t.tongueEs} {pulledBook.code}. {pagesLabel(pulledBook.count, lang)},{' '}
+                        {pulledBook.minutes} {t.minutesNarration}.
+                      </p>
+                      <div className="tomes">
+                        <span>{t.volumeCap}</span>
+                        <div className="switch" role="group" aria-label={t.volumeCap}>
+                          {units.map((u, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              aria-pressed={safeUnitIdx === i}
+                              aria-label={localizeText(lang, u[0], u[1])}
+                              onClick={() => setSelectedUnit(i)}
+                            >
+                              {i + 1}
+                            </button>
+                          ))}
+                        </div>
+                        <Link to={`/level/${pulledBook.id}`} className="plain" style={{ minHeight: 40, padding: '5px 14px', fontSize: 14.5 }}>
+                          {t.openBookPage}
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+
+                  <section className="unit">
+                    <h4>{localizeText(lang, activeUnit[0], activeUnit[1])}</h4>
+                    <p>{localizeText(lang, activeUnit[2], activeUnit[3])}</p>
+                    <div className="stamps" style={{ ['--k' as any]: isZh ? '#0f5f69' : '#a93a1d' }}>
+                      {unitRows.map(({ r, n }) => {
+                        const sid = `${pulledBook.id}-${String(n).padStart(2, '0')}`;
+                        const done = progress.readStories.includes(sid);
+                        return (
+                          <Link key={sid} to={`/story/${pulledBook.id}/${n}`} className="stampbox">
+                            <span className="stamp">
+                              <u
+                                className={`tile sh-${pulledBook.id}`}
+                                style={spriteCellStyle(pulledBook.id, n, pulledBook.count)}
+                              />
+                              <em>{pulledBook.code}</em>
+                              <b>{n}</b>
+                              {done && <span className="done-dot" title={t.markedRead} />}
+                            </span>
+                            <span className="nm">{localizeText(lang, r[1], r[2])}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </section>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Open story excerpt inside the desk */}
+          <div className="inside wrap" id="inside">
+            <h2 className="sec-h">{t.openStoryHeading}</h2>
+            <p className="sec-p">
+              <span className="fine">{t.openStoryHintFine}</span>
+              <span className="coarse">{t.openStoryHintCoarse}</span>
+            </p>
+            <div className="toolbar">
+              <div className="switch" role="group" aria-label={t.langLabel}>
+                <button
+                  type="button"
+                  aria-pressed={sampleLang === 'zh'}
+                  onClick={() => setSampleLang('zh')}
+                >
+                  {t.tongueZh}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={sampleLang === 'es'}
+                  onClick={() => setSampleLang('es')}
+                >
+                  {t.tongueEs}
+                </button>
+              </div>
+              {showSwitch}
+            </div>
+
+            <article
+              className="sheet book"
+              style={{ ['--cloth' as any]: LEVEL_CLOTH[sampleStory.b] || '#8c2f18' }}
+              data-show={prefs.showMode}
+            >
+              <p className="head">
+                <span>{sampleStory.bookTitle}</span>
+                <span>{sampleStory.form}</span>
+              </p>
+              <div className="pairs">
+                <div>
+                  <p className="th o orig" lang={sampleStory.langAttr}>
+                    {renderCuratedTokens(sampleId, sampleStory.tt, dictVersion)}
+                  </p>
+                  <h2 className="th t">{sampleStory.title}</h2>
+                </div>
+                {sampleStory.lines.slice(0, 6).map((l, i) => {
+                  const trans = localizeText(lang, l[2], l[3]);
+                  const cap = i === 0 && !l[0] && /^\p{L}/u.test(trans);
+                  return (
+                    <div key={i}>
+                      <p className={`o s${cap ? ' first' : ''}`} lang={sampleStory.langAttr} data-s={i}>
+                        <span className="in">
+                          {renderWho(l[0], true, lang)}
+                          {l[0] && <i className="kai">{sampleStory.zh ? '：' : ': '}</i>}
+                          {renderCuratedTokens(sampleId, l[1], dictVersion)}
+                        </span>
+                      </p>
+                      <p className={`t s${cap ? ' first' : ''}`} data-s={i}>
+                        <span className="in">
+                          {renderWho(l[0], false, lang)}
+                          {l[0] && <i className="kai">: </i>}
+                          {trans}
+                        </span>
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="onward">
+                <Link className="more" to={routeOf(sampleId)}>
+                  {t.readAllOfIt}
+                </Link>
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Compact Broadsheet (#news & #crossword) */}
       <section className="broad wrap" id="news">
-        <p className="pagehead">
-          <span>{t.page2}</span>
+        <div className="newshead">
+          <h2>{t.newsHeading}</h2>
+          <p>{t.newsDeck}</p>
           <span>{todayStr}</span>
-        </p>
-        <h2 className="vh">{t.ix2}</h2>
+        </div>
+
         <div className="grid">
-          <article className="first top lead wide" style={{ gridColumn: 'span 8' }}>
-            {renderHeadline('h5-25', 'xl')}
-            <figure>
-              <img className="art" src={storyImageUrl('h5', 25)} alt="" width={1024} height={585} loading="lazy" />
-              <figcaption>
-                {localizeText(
-                  lang,
-                  'Η ουρά στις εφτά το πρωί, με τα ψιλά στο χέρι.',
-                  'The queue at seven in the morning, small change in hand.'
-                )}
-              </figcaption>
-            </figure>
-            <div className="cols">{renderParas('h5-25', [0, 1, 5, 8, 12, 13, 14])}</div>
-            <Link className="more" to="/story/h5/25">
-              {localizeText(lang, 'Ολόκληρο το ρεπορτάζ', 'The full report')}
-            </Link>
+          <article className="first top lead wide" style={{ gridColumn: 'span 6' }}>
+            {renderHeadline('h5-25', 'l')}
+            <div className="two">
+              <figure>
+                <img className="art" src={storyImageUrl('h5', 25)} alt="" width={1024} height={585} loading="lazy" />
+                <figcaption>
+                  {localizeText(
+                    lang,
+                    'Η ουρά στις εφτά το πρωί, με τα ψιλά στο χέρι.',
+                    'The queue at seven in the morning, small change in hand.'
+                  )}
+                </figcaption>
+              </figure>
+              <div className="story">
+                {renderParas('h5-25', [0, 1, 5, 8])}
+                <Link className="more" to="/story/h5/25">
+                  {localizeText(lang, 'Ολόκληρο το ρεπορτάζ', 'The full report')}
+                </Link>
+              </div>
+            </div>
           </article>
 
-          <article className="story wide" style={{ gridColumn: 'span 4' }}>
-            {renderHeadline('h5-06', 'l')}
-            <img className="art" src={storyImageUrl('h5', 6)} alt="" width={1024} height={585} loading="lazy" />
+          <article className="story" style={{ gridColumn: 'span 3' }}>
+            {renderHeadline('h5-06', 'm')}
             <dl className="yard">
-              {[1, 2, 3, 4, 5].map((idx, k) => {
+              {[1, 2, 4, 5].map((idx, k) => {
+                const days = [1, 3, 7, 9];
                 const cleaned = getLineText('h5-06', idx).replace(/^[^:]+:\s*/, '');
                 const up = cleaned ? cleaned.charAt(0).toLocaleUpperCase(lang) + cleaned.slice(1) : '';
                 return (
                   <React.Fragment key={idx}>
-                    <dt>{k * 2 + 1}</dt>
+                    <dt>{days[k]}</dt>
                     <dd>{up}</dd>
                   </React.Fragment>
                 );
               })}
             </dl>
-            <div className="firm">
-              <h4 className="news-h m">
-                <Link to="/story/c2/1">{getStoryMeta('c2-01').title}</Link>
-              </h4>
-              <p className="orig" lang="es">
-                {renderCuratedTokens('c2-01', getStoryMeta('c2-01').tt, dictVersion)}
-              </p>
-              {renderParas('c2-01', [1, 3, 8])}
-            </div>
           </article>
 
-          <hr className="rule" />
-
-          <article className="story first" style={{ gridColumn: 'span 3' }}>
+          <article className="story" style={{ gridColumn: 'span 3' }}>
             {renderHeadline('c2-49', 'm')}
-            <img className="art" src={storyImageUrl('c2', 49)} alt="" width={1024} height={585} loading="lazy" />
             <table className="board">
               <tbody>
                 {stockRows.map(([es, el, en, val]) => (
@@ -595,7 +838,6 @@ export const HomePage: React.FC = () => {
                 ))}
               </tbody>
             </table>
-            {renderParas('c2-49', [4])}
             <svg className="plot" viewBox="0 0 274 118" role="img" aria-label="8, 5, 4, 3.5">
               <line x1="0" x2="274" y1="112" y2="112" />
               <path d={`M${plotY.map((v, i) => `${plotX[i]} ${mapY(v)}`).join('L')}`} />
@@ -615,91 +857,42 @@ export const HomePage: React.FC = () => {
             <p>{getLineText('c2-49', 9)}</p>
           </article>
 
-          <article className="story odd2" style={{ gridColumn: 'span 3' }}>
-            {renderHeadline('b2-32', 'm')}
-            <img className="art" src={storyImageUrl('b2', 32)} alt="" width={1024} height={585} loading="lazy" />
-            {renderParas('b2-32', [0, 1, 3, 4, 5])}
-          </article>
-
-          <article className="story signs first3" style={{ gridColumn: 'span 3' }}>
-            {renderHeadline('h5-36', 'm')}
-            <img className="art" src={storyImageUrl('h5', 36)} alt="" width={1024} height={585} loading="lazy" />
-            {[1, 2, 3, 4, 5].map((i) => {
-              const txt = getLineText('h5-36', i);
-              const m = txt.match(/^([^:]+:)([\s\S]*)$/);
-              return (
-                <p key={i}>
-                  {m ? (
-                    <>
-                      <b>{m[1]}</b>
-                      {m[2]}
-                    </>
-                  ) : (
-                    txt
-                  )}
-                </p>
-              );
-            })}
-          </article>
-
-          <article className="story" style={{ gridColumn: 'span 3' }}>
-            {renderHeadline('c1-39', 'm')}
-            <ul className="fix">
-              {[1, 2, 3, 4, 5, 6, 8].map((i) => {
-                const raw = getLineText('c1-39', i);
-                const m = raw.match(/[«“](.+?)[,.]?[»”].*?[«“](.+?)[,.]?[»”]/);
-                return m ? (
-                  <li key={i}>
-                    <s>{m[1]}</s>
-                    <br />
-                    {m[2]}
-                  </li>
-                ) : null;
-              })}
-            </ul>
-          </article>
-
           <hr className="rule" />
 
-          <section className="first wide" style={{ gridColumn: 'span 8' }}>
-            <h3 className="news-h l" style={{ marginBottom: 16 }}>
-              {localizeText(lang, 'Μικρές αγγελίες', 'Small ads')}
-            </h3>
-            <div className="ads">
-              {renderAd('c1-01', [0, 1, 3], true)}
-              {renderAd('b2-08', [0, 1])}
-              {renderAd('h8-01', [1])}
-              {renderAd('h2-10', [4, 6])}
-              {renderAd('h7-12', [0])}
-              {renderAd('a1-02', [0, 1, 3])}
-            </div>
-          </section>
-
-          <section className="wide" style={{ gridColumn: 'span 4' }}>
-            <h3 className="news-h l">
-              <Link to="/story/c1/45">{getStoryMeta('c1-45').title}</Link>
-            </h3>
-            <p className="orig" lang="es">
-              {renderCuratedTokens('c1-45', getStoryMeta('c1-45').tt, dictVersion)}
-            </p>
+          <section className="first wide" id="crossword" style={{ gridColumn: 'span 6' }}>
+            {renderHeadline('c1-45', 'm')}
             {crosswordView && (
-              <>
-                <div
-                  className="cross"
-                  style={{ gridTemplateColumns: `repeat(${crosswordView.w}, 1fr)` }}
-                  aria-hidden="true"
-                >
-                  {crosswordView.cells.map((cell) => {
-                    if (!cell.ch) return <i key={cell.key} />;
-                    const show = cell.w.some((w) => solvedClues.has(w));
-                    const lit = Boolean(hoverClue && cell.w.includes(hoverClue));
-                    return (
-                      <i key={cell.key} className={`c${show ? ' show' : ''}${lit ? ' lit' : ''}`}>
-                        {cell.num ? <small>{cell.num}</small> : null}
-                        {cell.ch}
-                      </i>
-                    );
-                  })}
+              <div className="two">
+                <div>
+                  <div
+                    className="cross"
+                    style={{ gridTemplateColumns: `repeat(${crosswordView.w}, 1fr)` }}
+                    aria-hidden="true"
+                  >
+                    {crosswordView.cells.map((cell) => {
+                      if (!cell.ch) return <i key={cell.key} />;
+                      const show = cell.w.some((w) => solvedClues.has(w));
+                      const lit = Boolean(hoverClue && cell.w.includes(hoverClue));
+                      return (
+                        <i key={cell.key} className={`c${show ? ' show' : ''}${lit ? ' lit' : ''}`}>
+                          {cell.num ? <small>{cell.num}</small> : null}
+                          {cell.ch}
+                        </i>
+                      );
+                    })}
+                  </div>
+                  <p className="story" style={{ marginTop: 12 }}>
+                    {localizeText(
+                      lang,
+                      'Μένει ένα: «Αυτός που λείπει», οχτώ γράμματα. Το αφήνουμε κενό. Έτσι θα πρέπει να ξανάρθουμε αύριο.',
+                      'There is one left: “The one who is missing”, eight letters. We leave it blank. That way we have to come back tomorrow.'
+                    )}
+                  </p>
+                  <div className="missing" aria-hidden="true">
+                    {Array.from({ length: 8 }).map((_, i) => (
+                      <i key={i} />
+                    ))}
+                  </div>
                 </div>
                 <div className="clues">
                   <div>
@@ -763,228 +956,55 @@ export const HomePage: React.FC = () => {
                       })}
                   </div>
                 </div>
-                <p style={{ marginTop: 12, fontSize: 15 }}>
-                  {localizeText(
-                    lang,
-                    'Μένει ένα: «Αυτός που λείπει», οχτώ γράμματα. Το αφήνουμε κενό. Έτσι θα πρέπει να ξανάρθουμε αύριο.',
-                    'There is one left: “The one who is missing”, eight letters. We leave it blank. That way we have to come back tomorrow.'
-                  )}
-                </p>
-                <div className="missing" aria-hidden="true">
-                  {Array.from({ length: 8 }).map((_, i) => (
-                    <i key={i} />
-                  ))}
-                </div>
-              </>
+              </div>
             )}
           </section>
 
-          <hr className="rule" />
-
-          <section className="first wide" style={{ gridColumn: '1 / -1', paddingBottom: 0 }}>
-            <div className="obit">
-              <div className="obitgrid">
-                <div>
-                  {renderHeadline('b2-50', 'l')}
-                  <img className="art" src={storyImageUrl('b2', 50)} alt="" width={1024} height={585} loading="lazy" />
-                </div>
-                <div>{renderParas('b2-50', [0, 1, 4])}</div>
-                <div>{renderParas('b2-50', [5, 7, 12])}</div>
-              </div>
-            </div>
+          <section style={{ gridColumn: 'span 3' }}>
+            <h3 className="news-h m">{localizeText(lang, 'Μικρές αγγελίες', 'Small ads')}</h3>
+            {renderAd('b2-08', [0, 1])}
+            {renderAd('h7-12', [0])}
+            {renderAd('a1-02', [0, 1])}
           </section>
-        </div>
-      </section>
 
-      {/* 4. Book of the Day & Shelf of Fifteen */}
-      <section className="library" id="library">
-        <div className="wrap">
-          <h2 className="sec-h">{t.bookOfDay}</h2>
-          <p className="sec-p">
-            <span className="broadside">{t.bookSpreadNote}</span>
-            <span className="stacked">{t.bookStackNote}</span>
-          </p>
-          <div className="toolbar">
-            {showSwitch}
-            <Link to="/story/b1/1" className="plain" style={{ borderColor: 'currentColor' }}>
-              {t.openFullChapter}
-            </Link>
-          </div>
-
-          <article
-            className="sheet book"
-            style={{ ['--cloth' as any]: LEVEL_CLOTH.b1 }}
-            data-show={prefs.showMode}
-          >
-            <p className="head">
-              <span>{b101.bookTitle}</span>
-              <span>{b101.form}</span>
-            </p>
-            <figure className="plate">
-              <img className="art" src={storyImageUrl('b1', 1)} alt={b101.title} width={1024} height={585} loading="lazy" />
-            </figure>
-            <div className="pairs">
-              <div>
-                <p className="th o orig" lang="es">
-                  {renderCuratedTokens('b1-01', b101.tt, dictVersion)}
-                </p>
-                <h2 className="th t">{b101.title}</h2>
-              </div>
-              {b101.lines.map((l, i) => {
-                const trans = localizeText(lang, l[2], l[3]);
-                const cap = i === 0 && !l[0] && /^\p{L}/u.test(trans);
-                return (
-                  <div key={i}>
-                    <p className={`o s${cap ? ' first' : ''}`} lang="es" data-s={i}>
-                      <span className="in">
-                        {renderWho(l[0], true, lang)}
-                        {l[0] && <i className="kai">: </i>}
-                        {renderCuratedTokens('b1-01', l[1], dictVersion)}
-                      </span>
-                    </p>
-                    <p className={`t s${cap ? ' first' : ''}`} data-s={i}>
-                      <span className="in">
-                        {renderWho(l[0], false, lang)}
-                        {l[0] && <i className="kai">: </i>}
-                        {trans}
-                      </span>
-                    </p>
-                  </div>
-                );
+          <article className="story" style={{ gridColumn: 'span 3' }}>
+            {renderHeadline('c1-39', 'm')}
+            <ul className="fix">
+              {[1, 2, 3, 4, 5].map((i) => {
+                const raw = getLineText('c1-39', i);
+                const m = raw.match(/[«“](.+?)[,.]?[»”].*?[«“](.+?)[,.]?[»”]/);
+                return m ? (
+                  <li key={i}>
+                    <s>{m[1]}</s>
+                    <br />
+                    {m[2]}
+                  </li>
+                ) : null;
               })}
-            </div>
-            <p className="foot">
-              <span>6</span>
-              <span>7</span>
-            </p>
+            </ul>
           </article>
         </div>
-
-        <div className="wrap shelfhead" id="shelf">
-          <h2 className="sec-h">{t.shelfHeading}</h2>
-          <p className="sec-p">{t.shelfLead}</p>
-          <div className="shelf" ref={spinesRef}>
-            {orderedBooks.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                className={`spine${b.id === 'h1' ? ' gap' : ''}`}
-                style={{
-                  ['--n' as any]: b.count,
-                  ['--c' as any]: LEVEL_CLOTH[b.id] || '#8c2f18',
-                  ['--h' as any]: `${LEVEL_HEIGHT[b.id] || 0}px`,
-                }}
-                aria-expanded={selectedBook === b.id}
-                aria-label={`${b.code}, ${localizeText(lang, b.title_el, b.title_en)}, ${b.count} ${t.storiesWord}`}
-                onClick={() => {
-                  setSelectedBook(b.id);
-                  setShelfWide(false);
-                }}
-              >
-                <span className="ti">
-                  <span>{localizeText(lang, b.title_el, b.title_en)}</span>
-                </span>
-                <span className="no">
-                  {b.code.startsWith('HSK ') ? (
-                    <>
-                      HSK
-                      <br />
-                      {b.code.slice(4)}
-                    </>
-                  ) : (
-                    b.code
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="plank" />
-
-        {pulledBook && (() => {
-          const isZh = pulledBook.lang === 'zh';
-          const units = pulledBook.units || [];
-          const few = !shelfWide && units.length > 3;
-          const rows = index726?.[pulledBook.id] || [];
-          const blurb =
-            localizeText(lang, pulledBook.blurb_el || '', pulledBook.blurb_en || '') ||
-            (units[0] ? `${localizeText(lang, units[0][2], units[0][3])}.` : localizeText(lang, pulledBook.intro_el, pulledBook.intro_en));
-
-          return (
-            <div className="under pulled" id="pulled">
-              <div className="wrap">
-                <div className="about">
-                  <div>
-                    <h3>{localizeText(lang, pulledBook.title_el, pulledBook.title_en)}</h3>
-                    <p className="blurb">{blurb}</p>
-                    <p className="facts">
-                      {isZh ? t.tongueZh : t.tongueEs} {pulledBook.code}. {pulledBook.count} {t.storiesWord},{' '}
-                      {pulledBook.minutes} {t.minutesNarration}.
-                    </p>
-                    <div style={{ marginTop: 18 }}>
-                      <Link to={`/level/${pulledBook.id}`} className="plain">
-                        {t.openBookPage}
-                      </Link>
-                    </div>
-                  </div>
-                  <img
-                    className="art"
-                    src={levelCoverUrl(pulledBook.id)}
-                    alt={localizeText(lang, pulledBook.title_el, pulledBook.title_en)}
-                    width={720}
-                    height={411}
-                    loading="lazy"
-                  />
-                </div>
-
-                {units.slice(0, few ? 2 : 99).map((u, k) => (
-                  <section key={k} className="unit">
-                    <h4>{localizeText(lang, u[0], u[1])}</h4>
-                    <p>{localizeText(lang, u[2], u[3])}</p>
-                    <div className="stamps" style={{ ['--k' as any]: isZh ? '#0f5f69' : '#a93a1d' }}>
-                      {rows
-                        .map((r, idx) => ({ r, n: idx + 1 }))
-                        .filter((item) => item.r[6] === k + 1)
-                        .map(({ r, n }) => {
-                          const sid = `${pulledBook.id}-${String(n).padStart(2, '0')}`;
-                          const done = progress.readStories.includes(sid);
-                          return (
-                            <Link key={sid} to={`/story/${pulledBook.id}/${n}`} className="stampbox">
-                              <span className="stamp">
-                                <u
-                                  className={`tile sh-${pulledBook.id}`}
-                                  style={spriteCellStyle(pulledBook.id, n, pulledBook.count)}
-                                />
-                                <em>{pulledBook.code}</em>
-                                <b>{n}</b>
-                                {done && <span className="done-dot" title={t.markedRead} />}
-                              </span>
-                              <span className="nm">{localizeText(lang, r[1], r[2])}</span>
-                            </Link>
-                          );
-                        })}
-                    </div>
-                  </section>
-                ))}
-
-                {few && (
-                  <p className="next">
-                    <button type="button" className="plain" onClick={() => setShelfWide(true)}>
-                      {t.showAllChapters(pulledBook.count)}
-                    </button>
-                  </p>
-                )}
-              </div>
-            </div>
-          );
-        })()}
       </section>
 
-      {/* 5. All 726 unified index */}
+      {/* 4. All 726 unified index */}
       <section className="all wrap" id="all">
         <h2 className="sec-h">{t.all726}</h2>
         <div className="find">
+          <label className="vh" htmlFor="all-search-q">
+            {t.searchAllPlaceholder}
+          </label>
+          <input
+            id="all-search-q"
+            type="search"
+            value={searchQ}
+            onChange={(e) => {
+              setSearchQ(e.target.value);
+              setMaxRows(24);
+            }}
+            placeholder={t.searchAllPlaceholder}
+            autoComplete="off"
+          />
+
           <div className="switch" role="group" aria-label={localizeText(lang, 'Χαρτί', 'Paper')}>
             <button type="button" aria-pressed={paperFilter === ''} onClick={() => { setPaperFilter(''); setMaxRows(24); }}>
               {t.paperAll}
@@ -1011,22 +1031,15 @@ export const HomePage: React.FC = () => {
               {t.tongueZh}
             </button>
           </div>
-
-          <label className="vh" htmlFor="all-search-q">
-            {t.searchAllPlaceholder}
-          </label>
-          <input
-            id="all-search-q"
-            type="search"
-            value={searchQ}
-            onChange={(e) => {
-              setSearchQ(e.target.value);
-              setMaxRows(24);
-            }}
-            placeholder={t.searchAllPlaceholder}
-            autoComplete="off"
-          />
         </div>
+
+        <p className="by" aria-live="polite">
+          {filteredAll.length > 0
+            ? pagesLabel(filteredAll.length, lang)
+            : wordHits.length === 0 && index726
+            ? t.searchNoResults
+            : ''}
+        </p>
 
         {wordHits.length > 0 && (
           <div className="word-hits-strip">
@@ -1059,29 +1072,25 @@ export const HomePage: React.FC = () => {
         )}
 
         {filteredAll.length > 0 && (
-        <div className="rows">
-          {filteredAll.slice(0, maxRows).map((x) => {
-            const count = index726?.[x.b]?.length || 1;
-            return (
-              <Link key={x.id} to={`/story/${x.b}/${x.n}`} className="row">
-                <u className={`tile sh-${x.b} art`} style={spriteCellStyle(x.b, x.n, count)} />
-                <span>
-                  <b>{localizeText(lang, x.row[1], x.row[2])}</b>
-                  <span className="orig" lang={x.zh ? 'zh-Hans' : 'es'}>
-                    {x.row[0]}
+          <div className="rows">
+            {filteredAll.slice(0, maxRows).map((x) => {
+              const count = index726?.[x.b]?.length || 1;
+              return (
+                <Link key={x.id} to={`/story/${x.b}/${x.n}`} className="row">
+                  <u className={`tile sh-${x.b} art`} style={spriteCellStyle(x.b, x.n, count)} />
+                  <span>
+                    <b>{localizeText(lang, x.row[1], x.row[2])}</b>
+                    <span className="orig" lang={x.zh ? 'zh-Hans' : 'es'}>
+                      {x.row[0]}
+                    </span>
+                    <small>
+                      {localizeText(lang, x.row[3], x.row[4])}. {atLabel(x.id, lang)}
+                    </small>
                   </span>
-                  <small>
-                    {localizeText(lang, x.row[3], x.row[4])}. {atLabel(x.id, lang)}
-                  </small>
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-        )}
-
-        {filteredAll.length === 0 && wordHits.length === 0 && index726 && (
-          <p style={{ marginTop: 18, color: 'var(--soft)' }}>{t.searchNoResults}</p>
+                </Link>
+              );
+            })}
+          </div>
         )}
 
         {filteredAll.length > maxRows && (

@@ -33,7 +33,7 @@ const ColophonFooter: React.FC = () => {
               <h2>Η νύχτα</h2>
               <p>
                 Στη βραδινή έκδοση η εφημερίδα γίνεται μικροφίλμ, το δακτυλόγραφο καρμπόν και το
-                βιβλίο σελίδα δίπλα στη λάμπα. Κάτω από την πόρτα βγαίνει φως.
+                βιβλίο σελίδα δίπλα στη λάμπα.
               </p>
             </div>
             <div>
@@ -41,6 +41,7 @@ const ColophonFooter: React.FC = () => {
               <ul>
                 <li>CC-CEDICT (MDBG), CC BY-SA 4.0</li>
                 <li>Make Me a Hanzi, LGPL, και τα σχέδια των γραμμών, Arphic Public License</li>
+                <li>Hanzi Writer, MIT, για τη γραφή των χαρακτήρων</li>
                 <li>HSK 3.0, complete-hsk-vocabulary, MIT</li>
                 <li>
                   Wiktionary μέσω του kaikki.org, CC BY-SA 4.0. Οι σημειώσεις για την καταγωγή
@@ -67,8 +68,7 @@ const ColophonFooter: React.FC = () => {
               <h2>The night</h2>
               <p>
                 In the evening edition the newspaper turns into microfilm, the typescript into
-                carbon paper, and the book into a page by the lamp. Light comes out from under the
-                door.
+                carbon paper, and the book into a page by the lamp.
               </p>
             </div>
             <div>
@@ -78,6 +78,7 @@ const ColophonFooter: React.FC = () => {
                 <li>
                   Make Me a Hanzi, LGPL, with its stroke drawings, Arphic Public License
                 </li>
+                <li>Hanzi Writer, MIT, for writing the characters</li>
                 <li>HSK 3.0, complete-hsk-vocabulary, MIT</li>
                 <li>
                   Wiktionary through kaikki.org, CC BY-SA 4.0. The notes on origins are adapted.

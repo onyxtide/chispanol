@@ -44,7 +44,7 @@ export const LevelPage: React.FC = () => {
     setDlState('working');
     setDlProgress(0);
     try {
-      const cache = await caches.open('chispanol-offline-v3');
+      const cache = await caches.open('chispanol-offline-v4');
       await Promise.all([
         cache.add(`/data/levels/${level.id}.json`).catch(() => {}),
         prefetchDictForOffline(level.lang).catch(() => {}),
@@ -175,7 +175,6 @@ export const LevelPage: React.FC = () => {
               alt={title}
               width={720}
               height={411}
-              style={{ boxShadow: `0 0 0 6px ${cloth}, 0 18px 34px -16px #0008` }}
             />
           </div>
 

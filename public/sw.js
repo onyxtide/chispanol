@@ -1,5 +1,5 @@
-const CACHE_SHELL = 'chispanol-shell-v3';
-const CACHE_OFFLINE = 'chispanol-offline-v3';
+const CACHE_SHELL = 'chispanol-shell-v4';
+const CACHE_OFFLINE = 'chispanol-offline-v4';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

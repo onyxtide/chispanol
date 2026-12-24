@@ -15,6 +15,8 @@ export const WordCardProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const reqRef = useRef<ActiveWordRequest | null>(null);
   reqRef.current = request;
 
+  const writingRef = useRef<boolean>(false);
+  const drewRef = useRef<boolean>(false);
   const openTimer = useRef<number | null>(null);
   const closeTimer = useRef<number | null>(null);
   const playFnRef = useRef<((sentNum: number) => void) | null>(null);
@@ -35,6 +37,7 @@ export const WordCardProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (reqRef.current?.el) {
       reqRef.current.el.classList.remove('on');
     }
+    writingRef.current = false;
     setRequest(null);
   }, []);
 
@@ -48,6 +51,15 @@ export const WordCardProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       ...next,
       playSentence: next.playSentence || playFnRef.current || undefined,
     });
+  }, []);
+
+  const pinCurrentCard = useCallback(() => {
+    clearTimers();
+    setRequest((prev) => (prev ? { ...prev, pinned: true } : prev));
+  }, []);
+
+  const handleWritingChange = useCallback((writing: boolean) => {
+    writingRef.current = writing;
   }, []);
 
   const registerPlaySentence = useCallback((fn: ((sentNum: number) => void) | null) => {
@@ -74,6 +86,12 @@ export const WordCardProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       };
     };
 
+    // Remember if a stroke started inside #card so dragging outside never dismisses it
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      drewRef.current = Boolean(target?.closest?.('#card'));
+    };
+
     const onPointerOver = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target?.closest) return;
@@ -87,6 +105,13 @@ export const WordCardProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       if (e.pointerType === 'touch') return;
+
+      // While practicing writing on the back of the card, hover never switches or dismisses it
+      if (writingRef.current) {
+        clearTimers();
+        return;
+      }
+
       const w = target.closest('.w') as HTMLElement | null;
       if (w) {
         if (closeTimer.current !== null) {
@@ -125,7 +150,7 @@ export const WordCardProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         e.preventDefault();
         e.stopPropagation();
         const cur = reqRef.current;
-        if (cur?.el === w && cur.pinned) {
+        if (cur?.el === w && cur.pinned && !writingRef.current) {
           hideWordCard();
         } else {
           const parsed = parseEl(w, true);
@@ -133,17 +158,19 @@ export const WordCardProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
         return;
       }
-      if (reqRef.current && !target.closest('#card')) {
+      if (reqRef.current && !drewRef.current && !target.closest('#card')) {
         hideWordCard();
       }
+      drewRef.current = false;
     };
 
     const onScroll = () => {
       const cur = reqRef.current;
-      if (cur && !cur.pinned) hideWordCard();
+      if (cur && !cur.pinned && !writingRef.current) hideWordCard();
     };
 
     const onFocusIn = (e: FocusEvent) => {
+      if (writingRef.current) return;
       const w = (e.target as HTMLElement | null)?.closest?.('.w') as HTMLElement | null;
       if (w && w.matches(':focus-visible')) {
         const parsed = parseEl(w, false);
@@ -153,9 +180,10 @@ export const WordCardProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && reqRef.current) {
+        if (writingRef.current) return; // WordIndexCard handles flipping back first
         const el = reqRef.current.el;
         hideWordCard();
-        el.focus?.();
+        el.focus?.({ preventScroll: true });
         return;
       }
       const w = (e.target as HTMLElement | null)?.closest?.('.w') as HTMLElement | null;
@@ -183,12 +211,14 @@ export const WordCardProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     };
 
+    document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('pointerover', onPointerOver);
     document.addEventListener('click', onClick);
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('keydown', onKeyDown);
     return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('pointerover', onPointerOver);
       document.removeEventListener('click', onClick);
       window.removeEventListener('scroll', onScroll);
@@ -211,10 +241,12 @@ export const WordCardProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       <WordIndexCard
         request={request}
         onClose={hideWordCard}
+        onPin={pinCurrentCard}
+        onWritingChange={handleWritingChange}
         onHoverEnter={clearTimers}
         onHoverLeave={() => {
           const cur = reqRef.current;
-          if (cur && !cur.pinned) {
+          if (cur && !cur.pinned && !writingRef.current) {
             if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
             closeTimer.current = window.setTimeout(() => hideWordCard(), 240);
           }

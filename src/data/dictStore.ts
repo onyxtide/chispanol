@@ -122,7 +122,7 @@ export function loadLanguageDict(lang: 'es' | 'zh'): Promise<void> {
 
 export async function prefetchDictForOffline(lang: 'es' | 'zh'): Promise<void> {
   if (!('caches' in window)) return;
-  const cache = await caches.open('chispanol-offline-v3');
+  const cache = await caches.open('chispanol-offline-v4');
   const urls = [
     '/data/dict/meta.json',
     '/data/dict/front.json',
